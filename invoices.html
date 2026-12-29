@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Invoices | Glonetech Solutions</title>
+  <link rel="icon" type="image/png" href="assets/logow2.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/layout.css">
+  <link rel="stylesheet" href="css/components.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="sidebar-mount"></aside>
+    <div class="main-wrapper">
+      <header id="topbar-mount"></header>
+      <main class="page-content">
+        <div class="page-header">
+          <div class="page-title-group">
+            <h1 class="page-title">Invoice Management</h1>
+            <p class="page-subtitle">Create branded invoices matching your PDF format, track payment status, and manage recurring billing.</p>
+          </div>
+          <div class="page-actions">
+            <button type="button" id="new-inv-btn" class="btn btn-primary">New Invoice</button>
+          </div>
+        </div>
+
+        <div id="inv-notice-mount"></div>
+
+        <section class="kpi-grid kpi-grid-4" id="inv-kpis"></section>
+
+        <div class="tabs">
+          <button type="button" class="tab-btn active" data-tab="invoices">All Invoices</button>
+          <button type="button" class="tab-btn" data-tab="recurring">Recurring Billing</button>
+          <button type="button" class="tab-btn" data-tab="reminders">Payment Reminders</button>
+        </div>
+
+        <div id="tab-invoices">
+          <div class="card">
+            <div class="card-header">
+              <div class="filter-bar" id="inv-status-filters"></div>
+            </div>
+            <div class="card-body-flush table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Invoice No.</th>
+                    <th>Client / Project</th>
+                    <th>Invoice Date</th>
+                    <th>Currency</th>
+                    <th>Status</th>
+                    <th class="text-right">Total Payable</th>
+                    <th class="text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="inv-table-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div id="tab-recurring" style="display:none;">
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title-group">
+                <h2 class="card-title">Recurring Retainer Schedules</h2>
+                <p class="card-subtitle">Automated monthly billing queue</p>
+              </div>
+              <button type="button" id="add-rec-btn" class="btn btn-secondary btn-sm">New Invoice</button>
+            </div>
+            <div class="card-body-flush table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Client</th>
+                    <th>Frequency</th>
+                    <th>Next Run Date</th>
+                    <th class="text-right">Amount</th>
+                    <th class="text-right">Active</th>
+                  </tr>
+                </thead>
+                <tbody id="rec-table-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div id="tab-reminders" style="display:none;">
+          <div class="grid-2">
+            <section class="card">
+              <div class="card-header"><h2 class="card-title">Automated Reminder Rules</h2></div>
+              <div class="list-group" id="reminder-rules-mount"></div>
+            </section>
+            <section class="card">
+              <div class="card-header"><h2 class="card-title">Recent Reminder Log</h2></div>
+              <div class="list-group" id="reminder-log-mount"></div>
+            </section>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <div id="modal-root"></div>
+
+  <script src="js/mock-data.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/layout.js"></script>
+  <script>
+    (function () {
+      var activeStatus = "All";
+      var activeTab = "invoices";
+      var cachedData = { invoices: [], recurringSchedules: [], reminderSettings: {}, reminderLog: [] };
+
+      function fmtInvoiceMoney(amount, currencyCode) {
+        var code = currencyCode || "NGN";
+        var num = Number(amount || 0);
+        return code + " " + Math.round(num).toLocaleString("en-US");
+      }
+
+      function formatLongDate(iso) {
+        if (!iso) return "N/A";
+        var d = new Date(iso + "T00:00:00");
+        if (isNaN(d.getTime())) return iso;
+        return d.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+      }
+
+      function calcSubtotal(inv) {
+        return (inv.items || []).reduce(function (s, i) { return s + Number(i.qty || 1) * Number(i.rate || 0); }, 0);
+      }
+
+      function calcTotal(inv) {
+        var sub = calcSubtotal(inv);
+        var disc = Number(inv.discount || 0);
+        var vat = (sub - disc) * (Number(inv.taxRate || 0) / 100);
+        return Math.max(0, sub - disc + vat);
+      }
+
+      function badgeClass(status) {
+        return { Paid: "badge-success", Overdue: "badge-danger", Sent: "badge-info", Viewed: "badge-brand", Draft: "badge-neutral" }[status] || "badge-neutral";
+      }
+
+      function openPreviewModal(inv) {
+        var root = document.getElementById("modal-root");
+        var sub = calcSubtotal(inv);
+        var disc = Number(inv.discount || 0);
+        var vatAmt = (sub - disc) * (Number(inv.taxRate || 0) / 100);
+        var total = calcTotal(inv);
+        var cur = inv.currency || "NGN";
+
+        root.innerHTML =
+          '<div class="modal-backdrop">' +
+            '<div class="modal-dialog modal-dialog-lg" style="max-width:820px;">' +
+              '<div class="modal-header no-print">' +
+                '<h2 class="modal-title">' + App.utils.escapeHtml(inv.id) + "</h2>" +
+                '<button type="button" class="icon-btn" id="pv-close">' + App.ui.icon("x") + "</button>" +
+              "</div>" +
+              '<div class="modal-body print-area" style="background-color:#E5E7EB;padding:16px;">' +
+                '<div class="invoice-paper">' +
+                  '<div class="inv-pdf-header">' +
+                    '<img src="assets/logow4.png" alt="Glonetech Solutions" class="inv-pdf-logo">' +
+                    '<div class="inv-pdf-wordmark">INVOICE</div>' +
+                  "</div>" +
+                  '<div class="inv-pdf-stripe"></div>' +
+                  '<div class="inv-pdf-body">' +
+                    '<div class="inv-pdf-navy-bar">' +
+                      '<div>BILL TO</div>' +
+                      '<div>INVOICE DETAILS</div>' +
+                    "</div>" +
+                    '<div class="inv-pdf-info-grid">' +
+                      '<div class="inv-pdf-info-col">' +
+                        '<div><div class="inv-pdf-meta-label">CLIENT / ORGANISATION</div><div class="inv-pdf-meta-value">' + App.utils.escapeHtml(inv.clientName) + "</div></div>" +
+                        '<div><div class="inv-pdf-meta-label">CONTACT PERSON</div><div class="inv-pdf-meta-value">' + App.utils.escapeHtml(inv.contactPerson || "N/A") + "</div></div>" +
+                        '<div><div class="inv-pdf-meta-label">PROJECT</div><div class="inv-pdf-meta-value">' + App.utils.escapeHtml(inv.project || "N/A") + "</div></div>" +
+                      "</div>" +
+                      '<div class="inv-pdf-info-col">' +
+                        '<div><div class="inv-pdf-meta-label">INVOICE NO.</div><div class="inv-pdf-meta-value tabular-nums">' + App.utils.escapeHtml(inv.id) + "</div></div>" +
+                        '<div><div class="inv-pdf-meta-label">INVOICE DATE</div><div class="inv-pdf-meta-value">' + formatLongDate(inv.issueDate) + "</div></div>" +
+                        '<div><div class="inv-pdf-meta-label">PAYMENT TERMS</div><div class="inv-pdf-meta-value">' + App.utils.escapeHtml(inv.paymentTerms || "Due on receipt") + "</div></div>" +
+                        '<div><div class="inv-pdf-meta-label">CURRENCY</div><div class="inv-pdf-meta-value">' + App.utils.escapeHtml(cur) + "</div></div>" +
+                      "</div>" +
+                    "</div>" +
+
+                    '<table class="inv-pdf-table">' +
+                      '<thead><tr><th style="width:42px;">#</th><th>DESCRIPTION</th><th class="center" style="width:72px;">QTY</th><th class="right" style="width:170px;">AMOUNT</th></tr></thead>' +
+                      "<tbody>" +
+                        (inv.items || []).map(function (it, idx) {
+                          var lineAmt = Number(it.qty || 1) * Number(it.rate || 0);
+                          return (
+                            "<tr>" +
+                              '<td class="tabular-nums">' + (idx + 1) + "</td>" +
+                              "<td>" +
+                                (it.title ? '<div class="inv-pdf-item-title">' + App.utils.escapeHtml(it.title) + "</div>" : "") +
+                                (it.description ? '<div class="inv-pdf-item-desc">' + App.utils.escapeHtml(it.description) + "</div>" : "") +
+                              "</td>" +
+                              '<td class="center tabular-nums">' + Number(it.qty || 1) + "</td>" +
+                              '<td class="right tabular-nums" style="font-weight:700;">' + fmtInvoiceMoney(lineAmt, cur) + "</td>" +
+                            "</tr>"
+                          );
+                        }).join("") +
+                      "</tbody>" +
+                    "</table>" +
+
+                    '<div class="inv-pdf-totals">' +
+                      '<div class="inv-pdf-total-row"><span>Subtotal</span><span class="tabular-nums">' + fmtInvoiceMoney(sub, cur) + "</span></div>" +
+                      (disc > 0 ? '<div class="inv-pdf-total-row"><span>Discount</span><span class="tabular-nums">-' + fmtInvoiceMoney(disc, cur) + "</span></div>" : "") +
+                      '<div class="inv-pdf-total-row"><span>VAT (' + Number(inv.taxRate || 0) + '%)</span><span class="tabular-nums">' + fmtInvoiceMoney(vatAmt, cur) + "</span></div>" +
+                    "</div>" +
+
+                    '<div class="inv-pdf-grand-total">' +
+                      "<span>TOTAL PAYABLE</span>" +
+                      '<span class="tabular-nums" style="font-size:16px;">' + fmtInvoiceMoney(total, cur) + "</span>" +
+                    "</div>" +
+
+                    '<div class="inv-pdf-bottom-box">' +
+                      '<div class="inv-pdf-bottom-col">' +
+                        '<div class="inv-pdf-bottom-heading">PAYMENT DETAILS</div>' +
+                        '<div class="inv-pdf-bottom-label">BANK</div><div class="inv-pdf-bottom-value">' + App.utils.escapeHtml(inv.bankName || "GTBank") + "</div>" +
+                        '<div class="inv-pdf-bottom-label">ACCOUNT NAME</div><div class="inv-pdf-bottom-value">' + App.utils.escapeHtml(inv.accountName || "SAKA OLADIPUPO TEMILADE") + "</div>" +
+                        '<div class="inv-pdf-bottom-label">ACCOUNT NUMBER</div><div class="inv-pdf-bottom-value tabular-nums">' + App.utils.escapeHtml(inv.accountNumber || "0933264673") + "</div>" +
+                      "</div>" +
+                      '<div class="inv-pdf-bottom-col">' +
+                        '<div class="inv-pdf-bottom-heading">NOTES</div>' +
+                        '<div class="inv-pdf-notes-text">' + App.utils.escapeHtml(inv.notes || "Please reference the invoice number when making payment.") + "</div>" +
+                        '<div class="inv-pdf-thanks">Thank you for choosing Glonetech Solutions.</div>' +
+                      "</div>" +
+                    "</div>" +
+
+                    '<div class="inv-pdf-footer">Glonetech Solutions &bull; Invoice No: ' + App.utils.escapeHtml(inv.id) + "</div>" +
+                  "</div>" +
+                "</div>" +
+              "</div>" +
+              '<div class="modal-footer no-print">' +
+                '<button type="button" class="btn btn-danger-outline" id="pv-delete">Delete</button>' +
+                '<button type="button" class="btn btn-secondary" id="pv-edit">Edit</button>' +
+                '<button type="button" class="btn btn-secondary" id="pv-print">Print / Save PDF</button>' +
+                (inv.status !== "Paid" ? '<button type="button" class="btn btn-accent" id="pv-paid">Mark Paid</button>' : "") +
+                '<button type="button" class="btn btn-primary" id="pv-done">Done</button>' +
+              "</div>" +
+            "</div>" +
+          "</div>";
+
+        function close() { root.innerHTML = ""; }
+        document.getElementById("pv-close").addEventListener("click", close);
+        document.getElementById("pv-done").addEventListener("click", close);
+        document.getElementById("pv-print").addEventListener("click", function () { window.print(); });
+        document.getElementById("pv-edit").addEventListener("click", function () { openInvoiceFormModal(inv); });
+        document.getElementById("pv-delete").addEventListener("click", function () {
+          App.ui.confirm({ title: "Delete Invoice", message: "Delete " + inv.id + " permanently?", confirmLabel: "Delete", danger: true }).then(function (ok) {
+            if (!ok) return;
+            App.api.deleteInvoice(inv.id).then(function () {
+              App.ui.toast("Invoice deleted.", "success");
+              close();
+              loadAndRender();
+            });
+          });
+        });
+        var paidBtn = document.getElementById("pv-paid");
+        if (paidBtn) {
+          paidBtn.addEventListener("click", function () {
+            App.api.updateInvoice(inv.id, { status: "Paid" }).then(function () {
+              App.ui.toast("Marked " + inv.id + " as Paid.", "success");
+              close();
+              loadAndRender();
+            });
+          });
+        }
+      }
+
+      function buildLineItemRowHtml(item) {
+        var it = item || { title: "", description: "", qty: 1, rate: 0 };
+        return (
+          '<div class="comparison-box line-item-row" style="margin-bottom:10px;">' +
+            '<div class="form-row">' +
+              '<div class="form-group" style="margin-bottom:8px;"><label class="form-label">Item Title</label><input type="text" class="form-control li-title" value="' + App.utils.escapeHtml(it.title || "") + '" placeholder="e.g. Onboarding How-To Video" required></div>' +
+              '<div class="form-row" style="gap:8px;">' +
+                '<div class="form-group" style="margin-bottom:8px;"><label class="form-label">Qty</label><input type="number" class="form-control li-qty" value="' + Number(it.qty || 1) + '" min="1" required></div>' +
+                '<div class="form-group" style="margin-bottom:8px;"><label class="form-label">Rate</label><input type="text" inputmode="decimal" class="form-control li-rate tabular-nums" value="' + App.utils.formatInputCommas(it.rate || 0) + '" placeholder="0" required></div>' +
+              "</div>" +
+            "</div>" +
+            '<div class="form-group" style="margin-bottom:8px;"><label class="form-label">Description</label><input type="text" class="form-control li-desc" value="' + App.utils.escapeHtml(it.description || "") + '" placeholder="Short scope description shown below the title"></div>' +
+            '<div style="text-align:right;"><button type="button" class="btn btn-ghost btn-sm li-remove">Remove Item</button></div>' +
+          "</div>"
+        );
+      }
+
+      function openInvoiceFormModal(existing) {
+        var isEdit = Boolean(existing);
+        var db = App.api.getDbSync();
+        var root = document.getElementById("modal-root");
+        var clientDatalist = '<datalist id="crm-clients-list">' + db.clients.map(function (c) { return '<option value="' + App.utils.escapeHtml(c.name) + '">'; }).join("") + "</datalist>";
+        var curSelected = existing ? (existing.currency || "NGN") : "NGN";
+        var curOpts = ["NGN", "USD", "GBP", "CAD"].map(function (c) {
+          return '<option value="' + c + '"' + (c === curSelected ? " selected" : "") + ">" + c + "</option>";
+        }).join("");
+        var itemsInit = (existing && existing.items && existing.items.length) ? existing.items : [{ title: "", description: "", qty: 1, rate: 1300000 }];
+
+        root.innerHTML =
+          '<div class="modal-backdrop">' +
+            '<div class="modal-dialog modal-dialog-lg">' +
+              '<div class="modal-header"><h2 class="modal-title">' + (isEdit ? "Edit Invoice " + existing.id : "Create Invoice") + '</h2><button type="button" class="icon-btn" id="ci-close">' + App.ui.icon("x") + "</button></div>" +
+              '<form id="ci-form">' +
+                '<div class="modal-body">' +
+                  clientDatalist +
+                  '<div class="form-row">' +
+                    '<div class="form-group"><label class="form-label">Client / Organisation</label><input type="text" id="ci-client-name" list="crm-clients-list" class="form-control" value="' + App.utils.escapeHtml(existing ? existing.clientName : "") + '" placeholder="Select or type organisation name" required></div>' +
+                    '<div class="form-group"><label class="form-label">Contact Person</label><input type="text" id="ci-contact" class="form-control" value="' + App.utils.escapeHtml(existing ? existing.contactPerson || "" : "") + '" placeholder="e.g. Mr. Ejiro" required></div>' +
+                  "</div>" +
+                  '<div class="form-group"><label class="form-label">Project</label><input type="text" id="ci-project" class="form-control" value="' + App.utils.escapeHtml(existing ? existing.project || "" : "") + '" placeholder="e.g. UnionMobile 2.0 Onboarding How-To Video (1 Video)" required></div>' +
+                  '<div class="form-row">' +
+                    '<div class="form-group"><label class="form-label">Invoice Date</label><input type="date" id="ci-issue" class="form-control" value="' + (existing ? existing.issueDate : "2026-12-29") + '" required></div>' +
+                    '<div class="form-group"><label class="form-label">Due Date</label><input type="date" id="ci-due" class="form-control" value="' + (existing && existing.dueDate ? existing.dueDate : "2027-01-15") + '"></div>' +
+                  "</div>" +
+                  '<div class="form-row">' +
+                    '<div class="form-group"><label class="form-label">Payment Terms</label><input type="text" id="ci-terms" class="form-control" value="' + App.utils.escapeHtml(existing ? existing.paymentTerms || "70% upfront, 30% on delivery" : "70% upfront, 30% on delivery") + '" required></div>' +
+                    '<div class="form-group"><label class="form-label">Currency</label><select id="ci-currency" class="form-control">' + curOpts + "</select></div>" +
+                  "</div>" +
+                  '<div class="form-row">' +
+                    '<div class="form-group"><label class="form-label">VAT / Tax Rate (%)</label><input type="number" id="ci-tax" class="form-control" value="' + (existing ? existing.taxRate : 7.5) + '" min="0" step="0.5"></div>' +
+                    '<div class="form-group"><label class="form-label">Discount (in invoice currency)</label><input type="text" inputmode="decimal" id="ci-discount" class="form-control tabular-nums" value="' + App.utils.formatInputCommas(existing ? existing.discount || 0 : 0) + '"></div>' +
+                  "</div>" +
+                  '<div class="form-group"><label class="form-label">Status</label><select id="ci-status" class="form-control">' + ["Draft", "Sent", "Viewed", "Paid", "Overdue"].map(function (s) { return '<option value="' + s + '"' + (existing && existing.status === s ? " selected" : "") + ">" + s + "</option>"; }).join("") + "</select></div>" +
+
+                  '<div class="kpi-top" style="margin:14px 0 8px;"><span class="form-label">Line Items</span><button type="button" id="li-add-btn" class="btn btn-secondary btn-sm">+ Add Line Item</button></div>' +
+                  '<div id="line-items-mount">' + itemsInit.map(buildLineItemRowHtml).join("") + "</div>" +
+
+                  '<div class="kpi-label" style="margin:16px 0 8px;">Payment Details</div>' +
+                  '<div class="form-row">' +
+                    '<div class="form-group"><label class="form-label">Bank</label><input type="text" id="ci-bank" class="form-control" value="' + App.utils.escapeHtml(existing ? existing.bankName || "GTBank" : "GTBank") + '" required></div>' +
+                    '<div class="form-group"><label class="form-label">Account Number</label><input type="text" id="ci-acc-num" class="form-control tabular-nums" value="' + App.utils.escapeHtml(existing ? existing.accountNumber || "0933264673" : "0933264673") + '" required></div>' +
+                  "</div>" +
+                  '<div class="form-group"><label class="form-label">Account Name</label><input type="text" id="ci-acc-name" class="form-control" value="' + App.utils.escapeHtml(existing ? existing.accountName || "SAKA OLADIPUPO TEMILADE" : "SAKA OLADIPUPO TEMILADE") + '" required></div>' +
+                  '<div class="form-group"><label class="form-label">Notes</label><textarea id="ci-notes" class="form-control" rows="3">' + App.utils.escapeHtml(existing ? existing.notes || "" : "Please reference the invoice number when making payment.\n70% upfront payment is required before work commences. Remaining 30% is due on delivery.") + "</textarea></div>" +
+                "</div>" +
+                '<div class="modal-footer"><button type="button" class="btn btn-secondary" id="ci-cancel">Cancel</button><button type="submit" class="btn btn-primary">' + (isEdit ? "Save Changes" : "Create Invoice") + "</button></div>" +
+              "</form>" +
+            "</div>" +
+          "</div>";
+
+        function close() { root.innerHTML = ""; }
+        function wireRowEvents(scope) {
+          scope.querySelectorAll(".li-rate").forEach(function (inp) { App.ui.bindMoneyInput(inp); });
+          scope.querySelectorAll(".li-remove").forEach(function (btn) {
+            btn.addEventListener("click", function () {
+              var rows = document.querySelectorAll(".line-item-row");
+              if (rows.length <= 1) {
+                App.ui.toast("At least one line item is required.", "warning");
+                return;
+              }
+              btn.closest(".line-item-row").remove();
+            });
+          });
+        }
+        App.ui.bindMoneyInput(document.getElementById("ci-discount"));
+        wireRowEvents(root);
+
+        document.getElementById("li-add-btn").addEventListener("click", function () {
+          var mount = document.getElementById("line-items-mount");
+          var wrap = document.createElement("div");
+          wrap.innerHTML = buildLineItemRowHtml({ title: "", description: "", qty: 1, rate: 0 });
+          var rowEl = wrap.firstElementChild;
+          mount.appendChild(rowEl);
+          wireRowEvents(rowEl);
+        });
+
+        document.getElementById("ci-client-name").addEventListener("change", function () {
+          var val = this.value.trim().toLowerCase();
+          var found = db.clients.find(function (c) { return c.name.toLowerCase() === val; });
+          if (found && !document.getElementById("ci-contact").value) {
+            document.getElementById("ci-contact").value = found.contact;
+          }
+        });
+
+        document.getElementById("ci-close").addEventListener("click", close);
+        document.getElementById("ci-cancel").addEventListener("click", close);
+        document.getElementById("ci-form").addEventListener("submit", function (e) {
+          e.preventDefault();
+          var items = [];
+          document.querySelectorAll(".line-item-row").forEach(function (row) {
+            var rateRaw = row.querySelector(".li-rate").value.replace(/,/g, "").trim();
+            items.push({
+              title: row.querySelector(".li-title").value.trim(),
+              description: row.querySelector(".li-desc").value.trim(),
+              qty: Number(row.querySelector(".li-qty").value || 1),
+              rate: parseFloat(rateRaw) || 0
+            });
+          });
+          var discRaw = document.getElementById("ci-discount").value.replace(/,/g, "").trim();
+          var payload = {
+            clientName: document.getElementById("ci-client-name").value.trim(),
+            contactPerson: document.getElementById("ci-contact").value.trim(),
+            project: document.getElementById("ci-project").value.trim(),
+            issueDate: document.getElementById("ci-issue").value,
+            dueDate: document.getElementById("ci-due").value || null,
+            paymentTerms: document.getElementById("ci-terms").value.trim(),
+            currency: document.getElementById("ci-currency").value,
+            taxRate: Number(document.getElementById("ci-tax").value || 0),
+            discount: parseFloat(discRaw) || 0,
+            status: document.getElementById("ci-status").value,
+            bankName: document.getElementById("ci-bank").value.trim(),
+            accountName: document.getElementById("ci-acc-name").value.trim(),
+            accountNumber: document.getElementById("ci-acc-num").value.trim(),
+            notes: document.getElementById("ci-notes").value.trim(),
+            items: items
+          };
+
+          var isUpdating = Boolean(isEdit && existing.id);
+          var p = isUpdating ? App.api.updateInvoice(existing.id, payload) : App.api.createInvoice(payload);
+          p.then(function (saved) {
+            close();
+            App.ui.toast(isUpdating ? "Invoice updated in database." : "Invoice created in database.", "success");
+            loadAndRender();
+            if (saved) openPreviewModal(saved);
+          }).catch(function (err) {
+            App.ui.toast(err.message || "Could not save invoice.", "danger");
+          });
+        });
+      }
+
+      function render() {
+        var list = cachedData.invoices || [];
+        var countBy = function (st) { return list.filter(function (i) { return i.status === st; }).length; };
+        document.getElementById("inv-kpis").innerHTML = [
+          { label: "Total Invoices", value: String(list.length) },
+          { label: "Paid", value: String(countBy("Paid")) },
+          { label: "Sent / Viewed", value: String(countBy("Sent") + countBy("Viewed")) },
+          { label: "Overdue", value: String(countBy("Overdue")) }
+        ].map(function (k) {
+          return '<article class="kpi-card"><span class="kpi-label">' + k.label + '</span><div class="kpi-value">' + k.value + "</div></article>";
+        }).join("");
+
+        var statuses = ["All", "Draft", "Sent", "Viewed", "Paid", "Overdue"];
+        document.getElementById("inv-status-filters").innerHTML = statuses.map(function (s) {
+          return '<button type="button" class="btn btn-sm ' + (s === activeStatus ? "btn-primary" : "btn-secondary") + '" data-st="' + s + '">' + s + "</button>";
+        }).join("");
+        document.querySelectorAll("[data-st]").forEach(function (b) {
+          b.addEventListener("click", function () { activeStatus = b.getAttribute("data-st"); render(); });
+        });
+
+        var filtered = list.filter(function (i) { return activeStatus === "All" || i.status === activeStatus; });
+        document.getElementById("inv-table-body").innerHTML = filtered.length ? filtered.map(function (i) {
+          return (
+            "<tr>" +
+              '<td class="table-primary-text tabular-nums">' + App.utils.escapeHtml(i.id) + "</td>" +
+              '<td><div class="table-primary-text">' + App.utils.escapeHtml(i.clientName) + '</div><div class="table-secondary-text">' + App.utils.escapeHtml(i.project || "") + "</div></td>" +
+              '<td class="tabular-nums">' + formatLongDate(i.issueDate) + "</td>" +
+              '<td><span class="badge badge-neutral">' + App.utils.escapeHtml(i.currency || "NGN") + "</span></td>" +
+              '<td><span class="badge ' + badgeClass(i.status) + '">' + App.utils.escapeHtml(i.status) + "</span></td>" +
+              '<td class="text-right tabular-nums" style="font-weight:600;">' + fmtInvoiceMoney(calcTotal(i), i.currency || "NGN") + "</td>" +
+              '<td class="text-right"><button type="button" class="btn btn-secondary btn-sm" data-view="' + i.id + '">View PDF</button></td>' +
+            "</tr>"
+          );
+        }).join("") : '<tr><td colspan="7" class="empty-state">No invoices match this status filter.</td></tr>';
+
+        document.querySelectorAll("[data-view]").forEach(function (b) {
+          b.addEventListener("click", function () {
+            var inv = list.find(function (x) { return x.id === b.getAttribute("data-view"); });
+            if (inv) openPreviewModal(inv);
+          });
+        });
+
+        document.getElementById("rec-table-body").innerHTML = (cachedData.recurringSchedules || []).map(function (r) {
+          return (
+            "<tr>" +
+              '<td class="table-primary-text">' + App.utils.escapeHtml(r.clientName) + "</td>" +
+              "<td>" + App.utils.escapeHtml(r.frequency) + "</td>" +
+              '<td class="tabular-nums">' + formatLongDate(r.nextRunDate) + "</td>" +
+              '<td class="text-right tabular-nums">' + fmtInvoiceMoney(r.amount, r.currency || "USD") + "</td>" +
+              '<td class="text-right"><input type="checkbox" class="switch-input" data-rec="' + r.id + '"' + (r.active ? " checked" : "") + "></td>" +
+            "</tr>"
+          );
+        }).join("");
+        document.querySelectorAll("[data-rec]").forEach(function (sw) {
+          sw.addEventListener("change", function () {
+            App.api.toggleRecurringSchedule(sw.getAttribute("data-rec"), sw.checked).then(function () {
+              App.ui.toast("Recurring schedule updated.", "success");
+            });
+          });
+        });
+
+        var settings = cachedData.reminderSettings || {};
+        var rules = [
+          { key: "threeDaysBefore", title: "3 days before due date", desc: "Send friendly reminder email" },
+          { key: "onDueDate", title: "On due date", desc: "Send due today notice" },
+          { key: "sevenDaysOverdue", title: "7 days overdue", desc: "Send overdue escalation notice" }
+        ];
+        document.getElementById("reminder-rules-mount").innerHTML = rules.map(function (rule) {
+          return (
+            '<div class="list-item">' +
+              '<div class="list-item-main"><div class="list-item-title">' + rule.title + '</div><div class="list-item-meta">' + rule.desc + "</div></div>" +
+              '<input type="checkbox" class="switch-input" data-rule="' + rule.key + '"' + (settings[rule.key] ? " checked" : "") + ">" +
+            "</div>"
+          );
+        }).join("");
+        document.querySelectorAll("[data-rule]").forEach(function (sw) {
+          sw.addEventListener("change", function () {
+            var patch = {};
+            patch[sw.getAttribute("data-rule")] = sw.checked;
+            App.api.updateReminderSettings(patch).then(function () {
+              App.ui.toast("Reminder rule saved.", "success");
+            });
+          });
+        });
+
+        document.getElementById("reminder-log-mount").innerHTML = (cachedData.reminderLog || []).map(function (l) {
+          return '<div class="list-item"><div class="list-item-main"><div class="list-item-title">' + App.utils.escapeHtml(l.invoiceId) + " (" + App.utils.escapeHtml(l.rule) + ')</div><div class="list-item-meta">' + formatLongDate(l.date) + '</div></div><span class="badge badge-neutral">' + App.utils.escapeHtml(l.status) + "</span></div>";
+        }).join("");
+      }
+
+      function loadAndRender() {
+        var notice = document.getElementById("inv-notice-mount");
+        notice.innerHTML = "";
+        App.api.getInvoicesData().then(function (data) {
+          cachedData = data;
+          render();
+        }).catch(function (err) {
+          notice.innerHTML =
+            '<div class="alert alert-warning"><div><strong>Invoice access restricted:</strong> ' +
+            App.utils.escapeHtml(err.message || "Sign in with a role that has can_manage_invoices enabled.") +
+            ' <a href="index.html" style="font-weight:700;text-decoration:underline;">Sign in</a></div></div>';
+        });
+      }
+
+      document.querySelectorAll("[data-tab]").forEach(function (t) {
+        t.addEventListener("click", function () {
+          activeTab = t.getAttribute("data-tab");
+          document.querySelectorAll("[data-tab]").forEach(function (x) { x.classList.toggle("active", x === t); });
+          ["invoices", "recurring", "reminders"].forEach(function (id) {
+            document.getElementById("tab-" + id).style.display = id === activeTab ? "" : "none";
+          });
+        });
+      });
+
+      document.getElementById("new-inv-btn").addEventListener("click", function () { openInvoiceFormModal(null); });
+      document.getElementById("add-rec-btn").addEventListener("click", function () { openInvoiceFormModal(null); });
+
+      App.ui.renderShell({ activePage: "invoices", title: "Invoices", onRoleChange: loadAndRender });
+      loadAndRender();
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,672 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Projects &amp; Tasks | Glonetech Solutions</title>
+  <link rel="icon" type="image/png" href="assets/logow2.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/layout.css">
+  <link rel="stylesheet" href="css/components.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="sidebar-mount"></aside>
+    <div class="main-wrapper">
+      <header id="topbar-mount"></header>
+      <main class="page-content">
+        <div class="page-header">
+          <div class="page-title-group">
+            <h1 class="page-title">Projects &amp; Tasks</h1>
+            <p class="page-subtitle" id="tasks-subtitle">Assign deliverables, manage handovers, deadlines, and approvals.</p>
+          </div>
+          <div class="page-actions">
+            <!-- Single Clean Filter Button with Dropdown -->
+            <div class="popover-wrap">
+              <button type="button" id="filter-dropdown-btn" class="btn btn-secondary" aria-haspopup="true" aria-expanded="false">
+                <span id="filter-btn-label">Filter</span>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:15px;height:15px;"><polyline points="6 9 12 15 18 9"/></svg>
+              </button>
+              <div id="filter-popover" class="popover-panel" style="width:270px;padding:14px;">
+                <div class="form-group" style="margin-bottom:12px;">
+                  <label for="flt-status" class="form-label">Status</label>
+                  <select id="flt-status" class="form-control">
+                    <option value="">All Statuses</option>
+                    <option value="To Do">To Do</option>
+                    <option value="In Progress">In Progress</option>
+                    <option value="Internal Review">Internal Review</option>
+                    <option value="Client Review">Client Review</option>
+                    <option value="Approved">Approved</option>
+                    <option value="Completed">Completed</option>
+                  </select>
+                </div>
+                <div class="form-group" style="margin-bottom:12px;">
+                  <label for="flt-client" class="form-label">Client</label>
+                  <select id="flt-client" class="form-control"></select>
+                </div>
+                <div class="form-group" style="margin-bottom:12px;">
+                  <label for="flt-priority" class="form-label">Priority</label>
+                  <select id="flt-priority" class="form-control">
+                    <option value="">All Priorities</option>
+                    <option value="Urgent">Urgent</option>
+                    <option value="High">High</option>
+                    <option value="Medium">Medium</option>
+                    <option value="Low">Low</option>
+                  </select>
+                </div>
+                <div style="display:flex;gap:8px;justify-content:flex-end;">
+                  <button type="button" id="flt-clear-btn" class="btn btn-ghost btn-sm">Clear</button>
+                  <button type="button" id="flt-apply-btn" class="btn btn-primary btn-sm">Apply</button>
+                </div>
+              </div>
+            </div>
+
+            <button type="button" id="board-toggle-btn" class="btn btn-secondary">Switch to List</button>
+            <button type="button" id="new-task-btn" class="btn btn-primary" style="display:none;">New Task</button>
+          </div>
+        </div>
+
+        <div id="tasks-mount"></div>
+
+        <!-- Personal Tasks Section for Super Admin & Manager -->
+        <section id="my-tasks-section" style="display:none;margin-top:var(--space-6);">
+          <div class="page-header" style="margin-bottom:var(--space-4);">
+            <div class="page-title-group">
+              <h2 class="page-title" style="font-size:var(--text-xl);">My Tasks &amp; Checklist</h2>
+              <p class="page-subtitle">Tasks assigned directly to you, with interactive subtask checklists.</p>
+            </div>
+            <span class="badge badge-brand" id="my-tasks-count">0 tasks</span>
+          </div>
+          <div id="my-tasks-mount" class="grid-2"></div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <div id="modal-root"></div>
+
+  <script src="js/mock-data.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/layout.js"></script>
+  <script>
+    (function () {
+      var mode = "kanban";
+      var STATUSES = ["To Do", "In Progress", "Internal Review", "Client Review", "Approved", "Completed"];
+      var PRIORITIES = ["Low", "Medium", "High", "Urgent"];
+      var filters = { status: "", clientId: "", priority: "" };
+      var state = {
+        tasks: [],
+        assignableUsers: [],
+        clients: [],
+        canAssignTasks: false,
+        canApproveDeliverables: false
+      };
+      var timerInterval = null;
+      var timerSeconds = 0;
+
+      function priorityBadge(p) {
+        return { Urgent: "badge-danger", High: "badge-warning", Medium: "badge-info", Low: "badge-neutral" }[p] || "badge-neutral";
+      }
+
+      function statusBadge(s) {
+        return {
+          "Completed": "badge-success",
+          "Approved": "badge-success",
+          "Client Review": "badge-brand",
+          "Internal Review": "badge-warning",
+          "In Progress": "badge-info",
+          "To Do": "badge-neutral"
+        }[s] || "badge-neutral";
+      }
+
+      function clientNameById(cid) {
+        var c = state.clients.find(function (x) { return x.id === cid; });
+        return c ? c.name : "Internal";
+      }
+
+      function updateFilterButtonLabel() {
+        var count = (filters.status ? 1 : 0) + (filters.clientId ? 1 : 0) + (filters.priority ? 1 : 0);
+        document.getElementById("filter-btn-label").textContent = count > 0 ? "Filter (" + count + ")" : "Filter";
+      }
+
+      function openTaskModal(existing) {
+        var isEdit = Boolean(existing);
+        var task = existing || {
+          title: "",
+          description: "",
+          clientId: "",
+          assigneeId: null,
+          status: "To Do",
+          priority: "Medium",
+          dueDate: "2027-01-05",
+          internalApproved: false,
+          revisions: 0,
+          hoursLogged: 0,
+          handoverNote: "",
+          subtasks: [],
+          links: [],
+          comments: []
+        };
+
+        var canAssign = state.canAssignTasks;
+        var canApprove = state.canApproveDeliverables;
+
+        var clientOpts = '<option value="">Internal (No Client)</option>' + state.clients.map(function (c) {
+          return '<option value="' + c.id + '"' + (task.clientId === c.id ? " selected" : "") + ">" + App.utils.escapeHtml(c.name) + "</option>";
+        }).join("");
+
+        var assigneeOpts = '<option value="">Unassigned</option>' + state.assignableUsers.map(function (u) {
+          return '<option value="' + u.id + '"' + (String(task.assigneeId) === String(u.id) ? " selected" : "") + ">" + App.utils.escapeHtml(u.name + " (" + u.role + ")") + "</option>";
+        }).join("");
+
+        var doneCount = (task.subtasks || []).filter(function (s) { return s.done; }).length;
+        var pct = (task.subtasks && task.subtasks.length) ? Math.round((doneCount / task.subtasks.length) * 100) : 0;
+
+        var root = document.getElementById("modal-root");
+        root.innerHTML =
+          '<div class="modal-backdrop"><div class="modal-dialog modal-dialog-lg">' +
+            '<div class="modal-header">' +
+              '<h2 class="modal-title">' + (isEdit ? App.utils.escapeHtml(task.id + ": " + task.title) : "Assign New Task") + "</h2>" +
+              '<button type="button" class="icon-btn" id="tk-close">' + App.ui.icon("x") + "</button>" +
+            "</div>" +
+            '<form id="tk-form">' +
+              '<div class="modal-body stack-md">' +
+                '<div class="form-group" style="margin-bottom:0;">' +
+                  '<label class="form-label">Task Title</label>' +
+                  '<input type="text" id="tk-title" class="form-control" value="' + App.utils.escapeHtml(task.title) + '" required ' + (isEdit && !canAssign ? "readonly" : "") + ">" +
+                "</div>" +
+                '<div class="form-group" style="margin-bottom:0;">' +
+                  '<label class="form-label">Brief / Instructions</label>' +
+                  '<textarea id="tk-desc" class="form-control" rows="2" placeholder="Describe deliverables and acceptance criteria">' + App.utils.escapeHtml(task.description || "") + "</textarea>" +
+                "</div>" +
+
+                '<div class="form-row">' +
+                  '<div class="form-group" style="margin-bottom:0;"><label class="form-label">Client</label><select id="tk-client" class="form-control" ' + (canAssign ? "" : "disabled") + ">" + clientOpts + "</select></div>" +
+                  '<div class="form-group" style="margin-bottom:0;"><label class="form-label">Assign To</label>' +
+                    (canAssign
+                      ? '<select id="tk-assignee" class="form-control">' + assigneeOpts + "</select>"
+                      : '<input type="text" class="form-control" value="' + App.utils.escapeHtml(task.assigneeName || "Unassigned") + '" readonly>') +
+                  "</div>" +
+                "</div>" +
+
+                '<div class="form-row">' +
+                  '<div class="form-group" style="margin-bottom:0;"><label class="form-label">Status</label><select id="tk-status" class="form-control">' +
+                    STATUSES.map(function (s) { return '<option value="' + s + '"' + (s === task.status ? " selected" : "") + ">" + s + "</option>"; }).join("") +
+                  "</select></div>" +
+                  '<div class="form-group" style="margin-bottom:0;"><label class="form-label">Priority</label><select id="tk-priority" class="form-control" ' + (canAssign ? "" : "disabled") + ">" +
+                    PRIORITIES.map(function (p) { return '<option value="' + p + '"' + (p === task.priority ? " selected" : "") + ">" + p + "</option>"; }).join("") +
+                  "</select></div>" +
+                "</div>" +
+
+                '<div class="form-row">' +
+                  '<div class="form-group" style="margin-bottom:0;"><label class="form-label">Deadline</label><input type="date" id="tk-due" class="form-control" value="' + (task.dueDate || "") + '" ' + (canAssign ? "" : "readonly") + "></div>" +
+                  '<div class="form-group" style="margin-bottom:0;"><label class="form-label">Revisions Count</label><input type="number" id="tk-revs" class="form-control" min="0" value="' + Number(task.revisions || 0) + '"></div>' +
+                "</div>" +
+
+                '<div class="comparison-box">' +
+                  '<div class="kpi-top"><span class="kpi-label">Internal Approval Gate</span><input type="checkbox" class="switch-input" id="tk-gate"' + (task.internalApproved ? " checked" : "") + (canApprove ? "" : " disabled") + "></div>" +
+                  '<div class="table-secondary-text" style="margin-top:4px;">Required before moving to Client Review. Controlled by Manager or Super Admin.</div>' +
+                "</div>" +
+
+                '<div class="form-group" style="margin-bottom:0;">' +
+                  '<label class="form-label">Handover Note (when handing over or submitting back)</label>' +
+                  '<textarea id="tk-handover" class="form-control" rows="2" placeholder="Link summary, changes made, or what the reviewer should check">' + App.utils.escapeHtml(task.handoverNote || "") + "</textarea>" +
+                "</div>" +
+
+                '<div>' +
+                  '<div class="kpi-top" style="margin-bottom:6px;"><span class="kpi-label">Subtasks (' + doneCount + "/" + (task.subtasks || []).length + ')</span><span class="table-secondary-text">' + pct + "%</span></div>" +
+                  '<div class="progress-track" style="margin-bottom:8px;"><div class="progress-fill" style="width:' + pct + '%;"></div></div>' +
+                  '<div id="subtasks-list">' +
+                    (task.subtasks || []).map(function (st) {
+                      return '<div class="subtask-row" style="display:flex;align-items:center;gap:8px;margin-bottom:6px;"><input type="checkbox" class="st-done"' + (st.done ? " checked" : "") + '><input type="text" class="form-control st-label" style="height:32px;" value="' + App.utils.escapeHtml(st.label) + '"><button type="button" class="btn btn-ghost btn-sm st-rm">' + App.ui.icon("x") + "</button></div>";
+                    }).join("") +
+                  "</div>" +
+                  '<button type="button" id="st-add-btn" class="btn btn-secondary btn-sm">+ Add Subtask</button>' +
+                "</div>" +
+
+                '<div>' +
+                  '<div class="kpi-label" style="margin-bottom:6px;">Asset Link Attachments</div>' +
+                  '<div id="links-list">' +
+                    (task.links || []).map(function (lk) {
+                      return '<div class="link-row form-row" style="gap:8px;margin-bottom:6px;"><input type="text" class="form-control lk-label" style="height:32px;" placeholder="Label (e.g. Frame.io)" value="' + App.utils.escapeHtml(lk.label) + '"><div style="display:flex;gap:6px;"><input type="url" class="form-control lk-url" style="height:32px;" placeholder="https://..." value="' + App.utils.escapeHtml(lk.url) + '"><button type="button" class="btn btn-ghost btn-sm lk-rm">' + App.ui.icon("x") + "</button></div></div>";
+                    }).join("") +
+                  "</div>" +
+                  '<button type="button" id="lk-add-btn" class="btn btn-secondary btn-sm">+ Add Link</button>' +
+                "</div>" +
+
+                (isEdit
+                  ? '<div class="comparison-box">' +
+                      '<div class="kpi-top"><span class="kpi-label">Time Tracker</span><strong class="tabular-nums" id="timer-display">00:00:00</strong></div>' +
+                      '<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;align-items:center;">' +
+                        '<button type="button" class="btn btn-secondary btn-sm" id="tm-start">Start</button>' +
+                        '<button type="button" class="btn btn-secondary btn-sm" id="tm-pause">Pause</button>' +
+                        '<button type="button" class="btn btn-primary btn-sm" id="tm-stop">Log &amp; Stop</button>' +
+                        '<span class="table-secondary-text">Logged: <strong class="tabular-nums">' + Number(task.hoursLogged || 0).toFixed(1) + "h</strong></span>" +
+                      "</div>" +
+                    "</div>" +
+                    '<div>' +
+                      '<div class="kpi-label" style="margin-bottom:6px;">Comments &amp; Handover Log</div>' +
+                      '<div style="display:flex;gap:8px;margin-bottom:8px;"><input type="text" id="cm-input" class="form-control" style="height:34px;" placeholder="Post an update or revision request"><button type="button" id="cm-post-btn" class="btn btn-secondary btn-sm">Post</button></div>' +
+                      '<div class="stack-sm" id="comments-mount">' +
+                        ((task.comments || []).length
+                          ? task.comments.map(function (cm) { return '<div class="comparison-box"><div class="table-secondary-text">' + App.utils.escapeHtml(cm.author || "Team") + (cm.timestamp ? " | " + App.utils.escapeHtml(cm.timestamp) : "") + '</div><div style="font-size:13px;margin-top:2px;">' + App.utils.escapeHtml(cm.text || cm) + "</div></div>"; }).join("")
+                          : '<div class="table-secondary-text">No comments yet.</div>') +
+                      "</div>" +
+                    "</div>"
+                  : "") +
+              "</div>" +
+              '<div class="modal-footer">' +
+                (isEdit && canAssign ? '<button type="button" class="btn btn-danger-outline" id="tk-delete" style="margin-right:auto;">Delete</button>' : "") +
+                (isEdit && task.status !== "Internal Review" && task.status !== "Completed" ? '<button type="button" class="btn btn-secondary" id="tk-submit-review">Submit for Review</button>' : "") +
+                (isEdit && canApprove && task.status === "Internal Review" ? '<button type="button" class="btn btn-accent" id="tk-approve-handback">Approve</button>' : "") +
+                '<button type="button" class="btn btn-secondary" id="tk-cancel">Cancel</button>' +
+                '<button type="submit" class="btn btn-primary">' + (isEdit ? "Save Changes" : "Assign Task") + "</button>" +
+              "</div>" +
+            "</form>" +
+          "</div></div>";
+
+        function clearTimer() { if (timerInterval) { clearInterval(timerInterval); timerInterval = null; } }
+        function close() { clearTimer(); timerSeconds = 0; root.innerHTML = ""; }
+        function fmtTimer(sec) {
+          return [Math.floor(sec / 3600), Math.floor((sec % 3600) / 60), sec % 60].map(function (n) { return String(n).padStart(2, "0"); }).join(":");
+        }
+
+        function bindDynamicRemoves(scope) {
+          scope.querySelectorAll(".st-rm").forEach(function (b) { b.onclick = function () { b.closest(".subtask-row").remove(); }; });
+          scope.querySelectorAll(".lk-rm").forEach(function (b) { b.onclick = function () { b.closest(".link-row").remove(); }; });
+        }
+        bindDynamicRemoves(root);
+
+        document.getElementById("st-add-btn").addEventListener("click", function () {
+          var div = document.createElement("div");
+          div.className = "subtask-row";
+          div.style.cssText = "display:flex;align-items:center;gap:8px;margin-bottom:6px;";
+          div.innerHTML = '<input type="checkbox" class="st-done"><input type="text" class="form-control st-label" style="height:32px;" placeholder="Subtask step"><button type="button" class="btn btn-ghost btn-sm st-rm">' + App.ui.icon("x") + "</button>";
+          document.getElementById("subtasks-list").appendChild(div);
+          bindDynamicRemoves(div);
+        });
+
+        document.getElementById("lk-add-btn").addEventListener("click", function () {
+          var div = document.createElement("div");
+          div.className = "link-row form-row";
+          div.style.cssText = "gap:8px;margin-bottom:6px;";
+          div.innerHTML = '<input type="text" class="form-control lk-label" style="height:32px;" placeholder="Label (e.g. Figma)"><div style="display:flex;gap:6px;"><input type="url" class="form-control lk-url" style="height:32px;" placeholder="https://..."><button type="button" class="btn btn-ghost btn-sm lk-rm">' + App.ui.icon("x") + "</button></div>";
+          document.getElementById("links-list").appendChild(div);
+          bindDynamicRemoves(div);
+        });
+
+        function collectPayload(override) {
+          var subtasks = [];
+          root.querySelectorAll(".subtask-row").forEach(function (r) {
+            var lbl = r.querySelector(".st-label").value.trim();
+            if (lbl) subtasks.push({ label: lbl, done: r.querySelector(".st-done").checked });
+          });
+          var links = [];
+          root.querySelectorAll(".link-row").forEach(function (r) {
+            var url = r.querySelector(".lk-url").value.trim();
+            if (url) links.push({ label: r.querySelector(".lk-label").value.trim() || url, url: url });
+          });
+          var base = {
+            title: document.getElementById("tk-title").value.trim(),
+            description: document.getElementById("tk-desc").value.trim(),
+            clientId: document.getElementById("tk-client").value,
+            status: document.getElementById("tk-status").value,
+            priority: document.getElementById("tk-priority").value,
+            dueDate: document.getElementById("tk-due").value || null,
+            internalApproved: document.getElementById("tk-gate").checked,
+            revisions: Number(document.getElementById("tk-revs").value || 0),
+            handoverNote: document.getElementById("tk-handover").value.trim(),
+            subtasks: subtasks,
+            links: links
+          };
+          var selAssignee = document.getElementById("tk-assignee");
+          if (selAssignee) {
+            base.assigneeId = selAssignee.value ? Number(selAssignee.value) : null;
+          }
+          return Object.assign(base, override || {});
+        }
+
+        function saveTask(payload, successMsg) {
+          var p = isEdit ? App.api.updateTask(task.id, payload) : App.api.createTask(payload);
+          p.then(function () {
+            close();
+            App.ui.toast(successMsg, "success");
+            loadAndRender();
+          }).catch(function (err) {
+            App.ui.toast(err.message || "Action failed.", "danger");
+          });
+        }
+
+        document.getElementById("tk-close").addEventListener("click", close);
+        document.getElementById("tk-cancel").addEventListener("click", close);
+        document.getElementById("tk-form").addEventListener("submit", function (e) {
+          e.preventDefault();
+          var payload = collectPayload();
+          if (payload.status === "Client Review" && !payload.internalApproved) {
+            App.ui.toast("Internal Approval Gate must be enabled before Client Review.", "warning");
+            return;
+          }
+          saveTask(payload, isEdit ? "Task updated." : "Task assigned.");
+        });
+
+        if (isEdit) {
+          var submitRev = document.getElementById("tk-submit-review");
+          if (submitRev) {
+            submitRev.addEventListener("click", function () {
+              saveTask(collectPayload({ status: "Internal Review" }), "Submitted for Internal Review.");
+            });
+          }
+          var approveBtn = document.getElementById("tk-approve-handback");
+          if (approveBtn) {
+            approveBtn.addEventListener("click", function () {
+              saveTask(collectPayload({ internalApproved: true, status: "Client Review" }), "Approved and moved to Client Review.");
+            });
+          }
+          var delBtn = document.getElementById("tk-delete");
+          if (delBtn) {
+            delBtn.addEventListener("click", function () {
+              App.ui.confirm({ title: "Delete Task", message: "Delete " + task.id + " permanently?", confirmLabel: "Delete", danger: true }).then(function (ok) {
+                if (!ok) return;
+                App.api.deleteTask(task.id).then(function () {
+                  close();
+                  App.ui.toast("Task deleted.", "success");
+                  loadAndRender();
+                }).catch(function (err) {
+                  App.ui.toast(err.message || "Could not delete task.", "danger");
+                });
+              });
+            });
+          }
+
+          var cmBtn = document.getElementById("cm-post-btn");
+          if (cmBtn) {
+            cmBtn.addEventListener("click", function () {
+              var inp = document.getElementById("cm-input");
+              var txt = inp.value.trim();
+              if (!txt) return;
+              App.api.addTaskComment(task.id, txt).then(function (cm) {
+                inp.value = "";
+                task.comments = task.comments || [];
+                task.comments.unshift(cm);
+                document.getElementById("comments-mount").innerHTML = task.comments.map(function (c) {
+                  return '<div class="comparison-box"><div class="table-secondary-text">' + App.utils.escapeHtml(c.author) + " | " + App.utils.escapeHtml(c.timestamp || "") + '</div><div style="font-size:13px;margin-top:2px;">' + App.utils.escapeHtml(c.text) + "</div></div>";
+                }).join("");
+                App.ui.toast("Comment posted.", "success");
+              }).catch(function (err) {
+                App.ui.toast(err.message || "Could not post comment.", "danger");
+              });
+            });
+          }
+
+          document.getElementById("tm-start").addEventListener("click", function () {
+            if (timerInterval) return;
+            timerInterval = setInterval(function () {
+              timerSeconds += 1;
+              var d = document.getElementById("timer-display");
+              if (d) d.textContent = fmtTimer(timerSeconds);
+            }, 1000);
+          });
+          document.getElementById("tm-pause").addEventListener("click", clearTimer);
+          document.getElementById("tm-stop").addEventListener("click", function () {
+            clearTimer();
+            var addHrs = Math.max(0.1, timerSeconds / 3600);
+            var nextHrs = Number(((task.hoursLogged || 0) + addHrs).toFixed(2));
+            saveTask(collectPayload({ hoursLogged: nextHrs }), "Time logged to " + task.id + ".");
+          });
+        }
+      }
+
+      function render() {
+        document.getElementById("new-task-btn").style.display = state.canAssignTasks ? "inline-flex" : "none";
+        var fltClient = document.getElementById("flt-client");
+        if (!fltClient.options.length) {
+          fltClient.innerHTML = '<option value="">All Clients</option>' + state.clients.map(function (c) {
+            return '<option value="' + c.id + '">' + App.utils.escapeHtml(c.name) + "</option>";
+          }).join("");
+        }
+        fltClient.value = filters.clientId;
+        document.getElementById("flt-status").value = filters.status;
+        document.getElementById("flt-priority").value = filters.priority;
+        updateFilterButtonLabel();
+
+        var filtered = state.tasks.filter(function (t) {
+          if (filters.status && t.status !== filters.status) return false;
+          if (filters.clientId && t.clientId !== filters.clientId) return false;
+          if (filters.priority && t.priority !== filters.priority) return false;
+          return true;
+        });
+
+        var mount = document.getElementById("tasks-mount");
+        if (mode === "kanban") {
+          var visibleStatuses = filters.status ? [filters.status] : STATUSES;
+          mount.innerHTML = '<div class="kanban-board">' + visibleStatuses.map(function (st) {
+            var col = filtered.filter(function (t) { return t.status === st; });
+            return (
+              '<div class="kanban-col">' +
+                '<div class="kanban-col-header"><span class="kanban-col-title">' + st + '</span><span class="badge badge-neutral">' + col.length + "</span></div>" +
+                col.map(function (t) {
+                  return (
+                    '<div class="kanban-card" data-open="' + t.id + '">' +
+                      '<div class="kanban-card-title">' + App.utils.escapeHtml(t.title) + "</div>" +
+                      '<div class="table-secondary-text">' + App.utils.escapeHtml(clientNameById(t.clientId)) + "</div>" +
+                      '<div class="kanban-card-meta">' +
+                        '<span class="badge ' + priorityBadge(t.priority) + '">' + t.priority + "</span>" +
+                        '<span class="table-secondary-text tabular-nums">' + App.utils.escapeHtml(t.assigneeInitials || "?") + " &middot; " + (t.dueDate ? App.utils.formatDate(t.dueDate) : "No date") + "</span>" +
+                      "</div>" +
+                    "</div>"
+                  );
+                }).join("") +
+              "</div>"
+            );
+          }).join("") + "</div>";
+        } else {
+          mount.innerHTML =
+            '<div class="card"><div class="card-body-flush table-wrap"><table class="data-table">' +
+              '<thead><tr><th>Task</th><th>Assignee</th><th>Client</th><th>Status</th><th>Priority</th><th>Deadline</th><th class="text-right">Action</th></tr></thead><tbody>' +
+              (filtered.length
+                ? filtered.map(function (t) {
+                    return (
+                      '<tr style="cursor:pointer;" data-open="' + t.id + '">' +
+                        '<td><div class="table-primary-text">' + App.utils.escapeHtml(t.title) + '</div><div class="table-secondary-text">' + t.id + "</div></td>" +
+                        '<td>' + App.utils.escapeHtml(t.assigneeName || "Unassigned") + "</td>" +
+                        '<td>' + App.utils.escapeHtml(clientNameById(t.clientId)) + "</td>" +
+                        '<td><span class="badge ' + statusBadge(t.status) + '">' + t.status + "</span></td>" +
+                        '<td><span class="badge ' + priorityBadge(t.priority) + '">' + t.priority + "</span></td>" +
+                        '<td class="tabular-nums">' + App.utils.formatDate(t.dueDate || "N/A") + "</td>" +
+                        '<td class="text-right"><button type="button" class="btn btn-secondary btn-sm" data-open="' + t.id + '">Open</button></td>' +
+                      "</tr>"
+                    );
+                  }).join("")
+                : '<tr><td colspan="7" class="empty-state">No tasks match the current filter.</td></tr>') +
+              "</tbody></table></div></div>";
+        }
+
+        mount.querySelectorAll("[data-open]").forEach(function (el) {
+          el.addEventListener("click", function (e) {
+            e.stopPropagation();
+            var found = state.tasks.find(function (x) { return x.id === el.getAttribute("data-open"); });
+            if (found) openTaskModal(found);
+          });
+        });
+
+        renderMyTasksSection();
+      }
+
+      function renderMyTasksSection() {
+        var section = document.getElementById("my-tasks-section");
+        var mount = document.getElementById("my-tasks-mount");
+        var countBadge = document.getElementById("my-tasks-count");
+        if (!state.canAssignTasks) {
+          section.style.display = "none";
+          return;
+        }
+        section.style.display = "";
+
+        var session = App.api.getSessionUser();
+        var myTasks = state.tasks.filter(function (t) {
+          if (session.id != null && t.assigneeId != null && String(t.assigneeId) === String(session.id)) {
+            return true;
+          }
+          return session.name && t.assigneeName && t.assigneeName.toLowerCase() === session.name.toLowerCase();
+        });
+
+        countBadge.textContent = myTasks.length + (myTasks.length === 1 ? " task" : " tasks");
+
+        if (!myTasks.length) {
+          mount.innerHTML =
+            '<div class="card" style="grid-column:1 / -1;"><div class="empty-state">' +
+              '<div class="empty-state-title">No tasks assigned to you yet</div>' +
+              '<div>Use New Task and select your own name to add personal deliverables here.</div>' +
+            "</div></div>";
+          return;
+        }
+
+        mount.innerHTML = myTasks.map(function (t) {
+          var subtasks = t.subtasks || [];
+          var doneCount = subtasks.filter(function (s) { return s.done; }).length;
+          var pct = subtasks.length ? Math.round((doneCount / subtasks.length) * 100) : 0;
+
+          return (
+            '<article class="card">' +
+              '<div class="card-header">' +
+                '<div class="card-title-group">' +
+                  '<div class="card-title">' + App.utils.escapeHtml(t.title) + "</div>" +
+                  '<div class="card-subtitle">' + App.utils.escapeHtml(t.id) + " &middot; " + App.utils.escapeHtml(clientNameById(t.clientId)) + " &middot; Due " + App.utils.formatDate(t.dueDate || "N/A") + "</div>" +
+                "</div>" +
+                '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">' +
+                  '<span class="badge ' + priorityBadge(t.priority) + '">' + App.utils.escapeHtml(t.priority) + "</span>" +
+                  '<span class="badge ' + statusBadge(t.status) + '">' + App.utils.escapeHtml(t.status) + "</span>" +
+                "</div>" +
+              "</div>" +
+              '<div class="card-body stack-md">' +
+                (t.description ? '<p style="margin:0;font-size:var(--text-sm);color:var(--color-text-secondary);">' + App.utils.escapeHtml(t.description) + "</p>" : "") +
+                '<div>' +
+                  '<div class="kpi-top" style="margin-bottom:6px;">' +
+                    '<span class="kpi-label">Checklist (' + doneCount + "/" + subtasks.length + ")</span>" +
+                    '<span class="table-secondary-text tabular-nums">' + pct + "%</span>" +
+                  "</div>" +
+                  '<div class="progress-track" style="margin-bottom:10px;"><div class="progress-fill" style="width:' + pct + '%;"></div></div>' +
+                  (subtasks.length
+                    ? subtasks.map(function (st, idx) {
+                        return (
+                          '<label class="checkbox-label" style="display:flex;margin-bottom:6px;">' +
+                            '<input type="checkbox" data-my-task="' + t.id + '" data-my-sub="' + idx + '"' + (st.done ? " checked" : "") + ">" +
+                            '<span style="' + (st.done ? "text-decoration:line-through;color:var(--color-text-muted);" : "") + '">' + App.utils.escapeHtml(st.label) + "</span>" +
+                          "</label>"
+                        );
+                      }).join("")
+                    : '<div class="table-secondary-text">No checklist items yet. Click Open to add subtasks.</div>') +
+                "</div>" +
+                '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding-top:6px;border-top:1px solid var(--color-divider);">' +
+                  '<span class="table-secondary-text tabular-nums">Logged: ' + Number(t.hoursLogged || 0).toFixed(1) + "h &middot; Revisions: " + Number(t.revisions || 0) + "</span>" +
+                  '<div style="display:flex;gap:8px;">' +
+                    (t.status !== "Completed" && t.status !== "Internal Review"
+                      ? '<button type="button" class="btn btn-secondary btn-sm" data-my-submit="' + t.id + '">Submit for Review</button>'
+                      : "") +
+                    '<button type="button" class="btn btn-primary btn-sm" data-my-open="' + t.id + '">Open</button>' +
+                  "</div>" +
+                "</div>" +
+              "</div>" +
+            "</article>"
+          );
+        }).join("");
+
+        mount.querySelectorAll("[data-my-open]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            var found = state.tasks.find(function (x) { return x.id === btn.getAttribute("data-my-open"); });
+            if (found) openTaskModal(found);
+          });
+        });
+
+        mount.querySelectorAll("[data-my-submit]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            var id = btn.getAttribute("data-my-submit");
+            App.api.updateTask(id, { status: "Internal Review" }).then(function () {
+              App.ui.toast("Submitted " + id + " for Internal Review.", "success");
+              loadAndRender();
+            }).catch(function (err) {
+              App.ui.toast(err.message || "Could not update task.", "danger");
+            });
+          });
+        });
+
+        mount.querySelectorAll("[data-my-task]").forEach(function (cb) {
+          cb.addEventListener("change", function () {
+            var taskId = cb.getAttribute("data-my-task");
+            var idx = Number(cb.getAttribute("data-my-sub"));
+            var task = state.tasks.find(function (x) { return x.id === taskId; });
+            if (!task || !task.subtasks || !task.subtasks[idx]) return;
+            var updatedSubs = task.subtasks.map(function (s, i) {
+              return { label: s.label, done: i === idx ? cb.checked : Boolean(s.done) };
+            });
+            App.api.updateTask(taskId, { subtasks: updatedSubs }).then(function () {
+              task.subtasks = updatedSubs;
+              App.ui.toast("Checklist updated.", "success");
+              renderMyTasksSection();
+            }).catch(function (err) {
+              cb.checked = !cb.checked;
+              App.ui.toast(err.message || "Could not update checklist.", "danger");
+            });
+          });
+        });
+      }
+
+      function loadAndRender() {
+        Promise.all([
+          App.api.getProjectsData(),
+          App.api.getCrmData().catch(function () { return { clients: App.api.getDbSync().clients || [] }; })
+        ]).then(function (res) {
+          state.tasks = res[0].tasks || [];
+          state.assignableUsers = res[0].assignableUsers || [];
+          state.canAssignTasks = Boolean(res[0].canAssignTasks);
+          state.canApproveDeliverables = Boolean(res[0].canApproveDeliverables);
+          state.clients = res[1].clients || [];
+          render();
+        }).catch(function (err) {
+          App.ui.toast(err.message || "Could not load tasks.", "danger");
+        });
+      }
+
+      // Single Filter Dropdown Toggle
+      var fltBtn = document.getElementById("filter-dropdown-btn");
+      var fltPop = document.getElementById("filter-popover");
+      fltBtn.addEventListener("click", function (e) {
+        e.stopPropagation();
+        var open = fltPop.classList.toggle("open");
+        fltBtn.setAttribute("aria-expanded", String(open));
+      });
+      document.addEventListener("click", function (e) {
+        if (!fltPop.contains(e.target) && !fltBtn.contains(e.target)) {
+          fltPop.classList.remove("open");
+          fltBtn.setAttribute("aria-expanded", "false");
+        }
+      });
+      document.getElementById("flt-apply-btn").addEventListener("click", function () {
+        filters.status = document.getElementById("flt-status").value;
+        filters.clientId = document.getElementById("flt-client").value;
+        filters.priority = document.getElementById("flt-priority").value;
+        fltPop.classList.remove("open");
+        render();
+      });
+      document.getElementById("flt-clear-btn").addEventListener("click", function () {
+        filters = { status: "", clientId: "", priority: "" };
+        fltPop.classList.remove("open");
+        render();
+      });
+
+      document.getElementById("board-toggle-btn").addEventListener("click", function () {
+        mode = mode === "kanban" ? "list" : "kanban";
+        this.textContent = mode === "kanban" ? "Switch to List" : "Switch to Board";
+        render();
+      });
+      document.getElementById("new-task-btn").addEventListener("click", function () { openTaskModal(null); });
+
+      App.ui.renderShell({ activePage: "projects", title: "Projects & Tasks", onRoleChange: loadAndRender });
+      loadAndRender();
+    })();
+  </script>
+</body>
+</html>

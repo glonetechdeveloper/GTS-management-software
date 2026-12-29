@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CRM &amp; Pipeline | Glonetech Solutions</title>
+  <link rel="icon" type="image/png" href="assets/logow2.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/layout.css">
+  <link rel="stylesheet" href="css/components.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="sidebar-mount"></aside>
+    <div class="main-wrapper">
+      <header id="topbar-mount"></header>
+      <main class="page-content">
+        <div class="page-header">
+          <div class="page-title-group">
+            <h1 class="page-title">CRM &amp; Lead Pipeline</h1>
+            <p class="page-subtitle">Edit leads inline in both table and board views, drag cards between stages, and manage client profiles.</p>
+          </div>
+          <div class="page-actions">
+            <button type="button" id="toggle-view-btn" class="btn btn-secondary">Switch to Table</button>
+            <button type="button" id="add-lead-btn" class="btn btn-primary">Add Lead</button>
+          </div>
+        </div>
+
+        <div class="alert alert-info" id="renewals-bar"></div>
+
+        <div class="card" style="margin-bottom:var(--space-5);">
+          <div class="card-header">
+            <div class="filter-bar">
+              <select id="source-filter" class="form-control" style="width:160px;height:34px;">
+                <option value="">All Lead Sources</option>
+                <option value="Instagram">Instagram</option>
+                <option value="TikTok">TikTok</option>
+                <option value="LinkedIn">LinkedIn</option>
+                <option value="Cold Email">Cold Email</option>
+                <option value="Referral">Referral</option>
+              </select>
+            </div>
+            <span class="table-secondary-text" id="pipeline-total"></span>
+          </div>
+          <div class="card-body" id="pipeline-mount"></div>
+        </div>
+
+        <section class="card">
+          <div class="card-header">
+            <div class="card-title-group">
+              <h2 class="card-title">Active Client Profiles</h2>
+              <p class="card-subtitle">Open any client to view contact details, communication log, invoices, and tasks</p>
+            </div>
+          </div>
+          <div class="card-body-flush table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Client</th>
+                  <th>Contact</th>
+                  <th>Renewal Date</th>
+                  <th class="text-right">Monthly Retainer</th>
+                  <th class="text-right">Profile</th>
+                </tr>
+              </thead>
+              <tbody id="clients-body"></tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <div id="overlay-root"></div>
+
+  <script src="js/mock-data.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/layout.js"></script>
+  <script>
+    (function () {
+      var viewMode = "kanban";
+      var STAGES = ["Lead", "Contacted", "Proposal Sent", "Negotiation", "Closed-Won", "Closed-Lost"];
+      var cachedLeads = [];
+      var cachedClients = [];
+
+      function stageOptionsHtml(selected) {
+        return STAGES.map(function (s) {
+          return '<option value="' + s + '"' + (s === selected ? " selected" : "") + ">" + s + "</option>";
+        }).join("");
+      }
+
+      function openLeadModal(existing) {
+        var isEdit = Boolean(existing);
+        var perms = App.api.getPermissionsForRole(App.api.getActiveRoleName());
+        var root = document.getElementById("overlay-root");
+        var displayVal = existing ? Math.round(App.utils.convertFromUsd(existing.value)) : 6000;
+
+        root.innerHTML =
+          '<div class="modal-backdrop"><div class="modal-dialog">' +
+            '<div class="modal-header"><h2 class="modal-title">' + (isEdit ? "Edit Lead" : "Add Lead") + '</h2><button type="button" class="icon-btn" id="ld-close">' + App.ui.icon("x") + "</button></div>" +
+            '<form id="ld-form"><div class="modal-body">' +
+              '<div class="form-row">' +
+                '<div class="form-group"><label class="form-label">Company</label><input type="text" id="ld-co" class="form-control" value="' + App.utils.escapeHtml(existing ? existing.company : "") + '" required></div>' +
+                '<div class="form-group"><label class="form-label">Contact Name</label><input type="text" id="ld-ct" class="form-control" value="' + App.utils.escapeHtml(existing ? existing.contact : "") + '" required></div>' +
+              "</div>" +
+              '<div class="form-row">' +
+                '<div class="form-group"><label class="form-label">Email</label><input type="email" id="ld-em" class="form-control" value="' + App.utils.escapeHtml(existing ? existing.email : "") + '" required></div>' +
+                '<div class="form-group"><label class="form-label">Source</label><select id="ld-src" class="form-control">' +
+                  ["Instagram", "TikTok", "LinkedIn", "Cold Email", "Referral"].map(function (s) { return '<option value="' + s + '"' + (existing && existing.source === s ? " selected" : "") + ">" + s + "</option>"; }).join("") +
+                "</select></div>" +
+              "</div>" +
+              '<div class="form-row">' +
+                '<div class="form-group"><label class="form-label">Stage</label><select id="ld-stage" class="form-control">' + stageOptionsHtml(existing ? existing.stage : "Lead") + "</select></div>" +
+                '<div class="form-group"><label class="form-label">Estimated Value</label>' +
+                  '<div class="money-input-group">' +
+                    '<select id="ld-currency" class="money-currency-select" aria-label="Estimated value currency">' + App.ui.currencyOptionsHtml() + "</select>" +
+                    '<input type="text" inputmode="decimal" id="ld-val" class="money-amount-input" value="' + displayVal + '" required>' +
+                  "</div>" +
+                "</div>" +
+              "</div>" +
+              '<div class="form-row">' +
+                '<div class="form-group"><label class="form-label">Follow-Up Date</label><input type="date" id="ld-fu" class="form-control" value="' + (existing && existing.followUpDate && existing.followUpDate !== "N/A" ? existing.followUpDate : "") + '"></div>' +
+                '<div class="form-group"><label class="form-label">Owner</label><input type="text" id="ld-owner" class="form-control" value="' + App.utils.escapeHtml(existing ? existing.owner || "" : App.api.getSessionUser().name) + '"></div>' +
+              "</div>" +
+            '</div><div class="modal-footer">' +
+              (isEdit && perms.can_delete_leads ? '<button type="button" class="btn btn-danger-outline" id="ld-del" style="margin-right:auto;">Delete</button>' : "") +
+              '<button type="button" class="btn btn-secondary" id="ld-cancel">Cancel</button>' +
+              '<button type="submit" class="btn btn-primary">' + (isEdit ? "Save Changes" : "Save Lead") + "</button>" +
+            "</div></form>" +
+          "</div></div>";
+
+        function close() { root.innerHTML = ""; }
+        App.ui.bindMoneyInput(document.getElementById("ld-val"));
+        document.getElementById("ld-close").addEventListener("click", close);
+        document.getElementById("ld-cancel").addEventListener("click", close);
+
+        var delBtn = document.getElementById("ld-del");
+        if (delBtn) {
+          delBtn.addEventListener("click", function () {
+            App.ui.confirm({ title: "Delete Lead", message: "Delete " + existing.company + " permanently?", confirmLabel: "Delete", danger: true }).then(function (ok) {
+              if (!ok) return;
+              App.api.deleteLead(existing.id).then(function () {
+                close();
+                App.ui.toast("Lead deleted.", "success");
+                loadAndRender();
+              }).catch(function (err) {
+                App.ui.toast(err.message || "Permission denied.", "danger");
+              });
+            });
+          });
+        }
+
+        document.getElementById("ld-form").addEventListener("submit", function (e) {
+          e.preventDefault();
+          var payload = {
+            company: document.getElementById("ld-co").value.trim(),
+            contact: document.getElementById("ld-ct").value.trim(),
+            email: document.getElementById("ld-em").value.trim(),
+            source: document.getElementById("ld-src").value,
+            stage: document.getElementById("ld-stage").value,
+            value: Math.round(App.utils.parseMoneyToUsd(document.getElementById("ld-val").value, document.getElementById("ld-currency").value)),
+            followUpDate: document.getElementById("ld-fu").value || null,
+            owner: document.getElementById("ld-owner").value.trim()
+          };
+          var p = isEdit ? App.api.updateLead(existing.id, payload) : App.api.createLead(payload);
+          p.then(function () {
+            close();
+            App.ui.toast(isEdit ? "Lead updated." : "Lead added to pipeline.", "success");
+            loadAndRender();
+          }).catch(function (err) {
+            App.ui.toast(err.message || "Could not save lead.", "danger");
+          });
+        });
+      }
+
+      function openClientDrawer(client) {
+        var db = App.api.getDbSync();
+        var invs = (db.invoices || []).filter(function (i) { return i.clientId === client.id || i.clientName === client.name; });
+        var tasks = (db.tasks || []).filter(function (t) { return t.clientId === client.id; });
+        var root = document.getElementById("overlay-root");
+        root.innerHTML =
+          '<div class="drawer-backdrop" id="dr-back">' +
+            '<aside class="drawer-panel" role="dialog" aria-modal="true">' +
+              '<div class="modal-header"><h2 class="modal-title">' + App.utils.escapeHtml(client.name) + '</h2><button type="button" class="icon-btn" id="dr-close">' + App.ui.icon("x") + "</button></div>" +
+              '<div class="modal-body stack-md">' +
+                '<div><div class="kpi-label">Contact</div><div class="table-primary-text" style="margin-top:4px;">' + App.utils.escapeHtml(client.contact) + '</div><div class="table-secondary-text">' + App.utils.escapeHtml(client.email) + " | " + App.utils.escapeHtml(client.phone || "") + "</div></div>" +
+                '<div><div class="kpi-label">Brand &amp; Social</div><div class="table-secondary-text" style="margin-top:4px;">Handle: ' + App.utils.escapeHtml(client.socialHandles || "N/A") + (client.brandKitUrl ? ' | <a href="' + App.utils.escapeHtml(client.brandKitUrl) + '" target="_blank" rel="noopener">Open Brand Kit</a>' : "") + "</div></div>" +
+                '<div><div class="kpi-label">Linked Invoices (' + invs.length + ')</div>' +
+                  invs.map(function (i) { return '<div class="list-item" style="padding:8px 0;"><div><a href="invoices.html">' + i.id + '</a></div><span class="badge badge-neutral">' + i.status + "</span></div>"; }).join("") +
+                "</div>" +
+                '<div><div class="kpi-label">Linked Tasks (' + tasks.length + ')</div>' +
+                  tasks.map(function (t) { return '<div class="list-item" style="padding:8px 0;"><div><a href="projects.html">' + App.utils.escapeHtml(t.title) + '</a></div><span class="badge badge-brand">' + t.status + "</span></div>"; }).join("") +
+                "</div>" +
+                '<div><div class="kpi-label" style="margin-bottom:8px;">Communication Log</div>' +
+                  '<form id="note-form" style="display:flex;gap:8px;margin-bottom:10px;"><input type="text" id="note-input" class="form-control" placeholder="Add a note or call summary" required><button type="submit" class="btn btn-primary btn-sm">Add</button></form>' +
+                  '<div class="stack-sm">' + (client.notes || []).map(function (n) { return '<div class="comparison-box"><div class="table-secondary-text">' + App.utils.escapeHtml(n.date) + " | " + App.utils.escapeHtml(n.author) + '</div><div style="font-size:13px;margin-top:2px;">' + App.utils.escapeHtml(n.text) + "</div></div>"; }).join("") + "</div>" +
+                "</div>" +
+              "</div>" +
+            "</aside>" +
+          "</div>";
+
+        function close() { root.innerHTML = ""; }
+        document.getElementById("dr-close").addEventListener("click", close);
+        document.getElementById("dr-back").addEventListener("click", function (e) { if (e.target.id === "dr-back") close(); });
+        document.getElementById("note-form").addEventListener("submit", function (e) {
+          e.preventDefault();
+          var text = document.getElementById("note-input").value.trim();
+          if (!text) return;
+          App.api.addClientNote(client.id, text).then(function (note) {
+            client.notes = client.notes || [];
+            client.notes.unshift(note);
+            App.ui.toast("Note saved to database.", "success");
+            openClientDrawer(client);
+          }).catch(function (err) {
+            App.ui.toast(err.message || "Could not add note.", "danger");
+          });
+        });
+      }
+
+      function render() {
+        var perms = App.api.getPermissionsForRole(App.api.getActiveRoleName());
+        var srcF = document.getElementById("source-filter").value;
+        var leads = cachedLeads.filter(function (l) { return !srcF || l.source === srcF; });
+        var totalVal = leads.reduce(function (s, l) { return s + Number(l.value || 0); }, 0);
+        document.getElementById("pipeline-total").textContent = leads.length + " leads, total pipeline " + App.utils.formatCurrency(totalVal);
+
+        var upcoming = cachedClients.slice(0, 2).map(function (c) { return c.name + " (" + App.utils.formatDate(c.renewalDate) + ")"; }).join(", ");
+        document.getElementById("renewals-bar").innerHTML = "<strong>Upcoming Retainer Renewals:</strong> " + App.utils.escapeHtml(upcoming || "None");
+
+        var mount = document.getElementById("pipeline-mount");
+        if (viewMode === "kanban") {
+          mount.innerHTML = '<div class="kanban-board">' + STAGES.map(function (stage) {
+            var items = leads.filter(function (l) { return l.stage === stage; });
+            return (
+              '<div class="kanban-col" data-drop-stage="' + stage + '">' +
+                '<div class="kanban-col-header"><span class="kanban-col-title">' + stage + '</span><span class="badge badge-neutral">' + items.length + "</span></div>" +
+                items.map(function (l) {
+                  return (
+                    '<div class="kanban-card" draggable="true" data-drag-id="' + l.id + '">' +
+                      '<div class="kpi-top">' +
+                        '<div class="kanban-card-title" data-edit-lead="' + l.id + '" style="cursor:pointer;">' + App.utils.escapeHtml(l.company) + "</div>" +
+                        '<button type="button" class="btn btn-ghost btn-sm" style="padding:0 6px;height:26px;" data-edit-lead="' + l.id + '">Edit</button>' +
+                      "</div>" +
+                      '<div class="table-secondary-text">' + App.utils.escapeHtml(l.contact) + "</div>" +
+                      '<div class="kanban-card-meta"><span class="badge badge-brand">' + App.utils.escapeHtml(l.source) + '</span><strong class="tabular-nums">' + App.utils.formatCurrency(l.value) + "</strong></div>" +
+                      '<select class="form-control" style="height:30px;font-size:12px;padding:0 8px;" data-stage-select="' + l.id + '" aria-label="Change stage">' + stageOptionsHtml(l.stage) + "</select>" +
+                    "</div>"
+                  );
+                }).join("") +
+              "</div>"
+            );
+          }).join("") + "</div>";
+
+          // Drag & Drop handlers
+          mount.querySelectorAll("[data-drag-id]").forEach(function (card) {
+            card.addEventListener("dragstart", function (e) {
+              e.dataTransfer.setData("text/plain", card.getAttribute("data-drag-id"));
+            });
+          });
+          mount.querySelectorAll("[data-drop-stage]").forEach(function (col) {
+            col.addEventListener("dragover", function (e) {
+              e.preventDefault();
+              col.style.borderColor = "var(--color-brand)";
+            });
+            col.addEventListener("dragleave", function () {
+              col.style.borderColor = "";
+            });
+            col.addEventListener("drop", function (e) {
+              e.preventDefault();
+              col.style.borderColor = "";
+              var id = e.dataTransfer.getData("text/plain");
+              var nextStage = col.getAttribute("data-drop-stage");
+              if (!id || !nextStage) return;
+              App.api.updateLead(id, { stage: nextStage }).then(function () {
+                App.ui.toast("Moved lead to " + nextStage + ".", "success");
+                loadAndRender();
+              }).catch(function (err) {
+                App.ui.toast(err.message || "Could not move lead.", "danger");
+              });
+            });
+          });
+        } else {
+          mount.innerHTML = '<div class="table-wrap"><table class="data-table"><thead><tr><th>Company</th><th>Contact</th><th>Source</th><th>Stage</th><th>Follow-Up</th><th class="text-right">Value</th><th class="text-right">Actions</th></tr></thead><tbody>' +
+            (leads.length ? leads.map(function (l) {
+              return (
+                "<tr>" +
+                  '<td class="table-primary-text" style="cursor:pointer;" data-edit-lead="' + l.id + '">' + App.utils.escapeHtml(l.company) + "</td>" +
+                  "<td>" + App.utils.escapeHtml(l.contact) + "</td>" +
+                  '<td><span class="badge badge-neutral">' + App.utils.escapeHtml(l.source) + "</span></td>" +
+                  '<td><select class="form-control" style="height:30px;font-size:12px;width:136px;padding:0 6px;" data-stage-select="' + l.id + '" aria-label="Change stage">' + stageOptionsHtml(l.stage) + "</select></td>" +
+                  '<td class="tabular-nums">' + App.utils.formatDate(l.followUpDate || "N/A") + "</td>" +
+                  '<td class="text-right tabular-nums" style="font-weight:600;">' + App.utils.formatCurrency(l.value) + "</td>" +
+                  '<td class="text-right">' +
+                    '<button type="button" class="btn btn-secondary btn-sm" data-edit-lead="' + l.id + '">Edit</button>' +
+                    (perms.can_delete_leads ? ' <button type="button" class="btn btn-danger-outline btn-sm" data-del-lead="' + l.id + '">Delete</button>' : "") +
+                  "</td>" +
+                "</tr>"
+              );
+            }).join("") : '<tr><td colspan="7" class="empty-state">No leads found.</td></tr>') +
+            "</tbody></table></div>";
+        }
+
+        // Inline stage dropdowns (both Board & Table)
+        mount.querySelectorAll("[data-stage-select]").forEach(function (sel) {
+          sel.addEventListener("change", function () {
+            var id = sel.getAttribute("data-stage-select");
+            App.api.updateLead(id, { stage: sel.value }).then(function () {
+              App.ui.toast("Stage updated to " + sel.value + ".", "success");
+              loadAndRender();
+            }).catch(function (err) {
+              App.ui.toast(err.message || "Permission denied.", "danger");
+              render();
+            });
+          });
+        });
+
+        // Edit buttons / clickable titles (both Board & Table)
+        mount.querySelectorAll("[data-edit-lead]").forEach(function (el) {
+          el.addEventListener("click", function (e) {
+            e.stopPropagation();
+            var found = cachedLeads.find(function (x) { return x.id === el.getAttribute("data-edit-lead"); });
+            if (found) openLeadModal(found);
+          });
+        });
+
+        // Delete buttons (Table view)
+        mount.querySelectorAll("[data-del-lead]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            var id = btn.getAttribute("data-del-lead");
+            App.ui.confirm({ title: "Delete Lead", message: "Delete lead " + id + " permanently?", confirmLabel: "Delete", danger: true }).then(function (ok) {
+              if (!ok) return;
+              App.api.deleteLead(id).then(function () {
+                App.ui.toast("Lead deleted.", "success");
+                loadAndRender();
+              }).catch(function (err) {
+                App.ui.toast(err.message || "Permission denied.", "danger");
+              });
+            });
+          });
+        });
+
+        document.getElementById("clients-body").innerHTML = cachedClients.map(function (c) {
+          return (
+            "<tr>" +
+              '<td class="table-primary-text">' + App.utils.escapeHtml(c.name) + "</td>" +
+              "<td>" + App.utils.escapeHtml(c.contact) + "</td>" +
+              '<td class="tabular-nums">' + App.utils.formatDate(c.renewalDate || "N/A") + "</td>" +
+              '<td class="text-right tabular-nums">' + App.utils.formatCurrency(c.retainerAmount) + "</td>" +
+              '<td class="text-right"><button type="button" class="btn btn-ghost btn-sm" data-client="' + c.id + '">Open Profile</button></td>' +
+            "</tr>"
+          );
+        }).join("");
+        document.querySelectorAll("[data-client]").forEach(function (b) {
+          b.addEventListener("click", function () {
+            var found = cachedClients.find(function (x) { return x.id === b.getAttribute("data-client"); });
+            if (found) openClientDrawer(found);
+          });
+        });
+      }
+
+      function loadAndRender() {
+        App.api.getCrmData().then(function (data) {
+          cachedLeads = data.leads || [];
+          cachedClients = data.clients || [];
+          render();
+        }).catch(function (err) {
+          App.ui.toast(err.message || "Could not load CRM data.", "danger");
+        });
+      }
+
+      document.getElementById("toggle-view-btn").addEventListener("click", function () {
+        viewMode = viewMode === "kanban" ? "table" : "kanban";
+        this.textContent = viewMode === "kanban" ? "Switch to Table" : "Switch to Board";
+        render();
+      });
+      document.getElementById("source-filter").addEventListener("change", render);
+      document.getElementById("add-lead-btn").addEventListener("click", function () { openLeadModal(null); });
+
+      App.ui.renderShell({ activePage: "crm", title: "CRM & Pipeline", onRoleChange: loadAndRender, onCurrencyChange: render });
+      loadAndRender();
+    })();
+  </script>
+</body>
+</html>

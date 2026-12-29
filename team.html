@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Team &amp; Capacity | Glonetech Solutions</title>
+  <link rel="icon" type="image/png" href="assets/logow2.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/layout.css">
+  <link rel="stylesheet" href="css/components.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="sidebar-mount"></aside>
+    <div class="main-wrapper">
+      <header id="topbar-mount"></header>
+      <main class="page-content">
+        <div class="page-header">
+          <div class="page-title-group">
+            <h1 class="page-title">Resource Planning &amp; Team KPIs</h1>
+            <p class="page-subtitle">Live workload capacity, on-time delivery rate, revisions, and logged hours synced with your database.</p>
+          </div>
+        </div>
+
+        <div id="team-notice-mount"></div>
+
+        <section class="kpi-grid kpi-grid-4" id="team-kpis"></section>
+
+        <div class="grid-asymmetric">
+          <section class="card">
+            <div class="card-header">
+              <div class="card-title-group">
+                <h2 class="card-title">Weekly Capacity &amp; Utilization</h2>
+                <p class="card-subtitle">Logged task hours versus weekly capacity target</p>
+              </div>
+            </div>
+            <div class="card-body stack-md" id="capacity-mount"></div>
+          </section>
+
+          <section class="card">
+            <div class="card-header">
+              <div class="card-title-group">
+                <h2 class="card-title">On-Time Delivery Comparison</h2>
+                <p class="card-subtitle">Percentage of assigned tasks on schedule or completed</p>
+              </div>
+            </div>
+            <div class="card-body">
+              <div class="chart-container">
+                <canvas id="team-kpi-chart"></canvas>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <section class="card">
+          <div class="card-header"><h2 class="card-title">Team Performance Table</h2></div>
+          <div class="card-body-flush table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Member</th>
+                  <th>Role</th>
+                  <th class="text-right">Assigned</th>
+                  <th class="text-right">Completed</th>
+                  <th class="text-right">Hours Logged</th>
+                  <th class="text-right">Weekly Capacity</th>
+                  <th class="text-right">Avg Revisions</th>
+                  <th class="text-right">On-Time Rate</th>
+                </tr>
+              </thead>
+              <tbody id="team-table-body"></tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+  <script src="js/mock-data.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/layout.js"></script>
+  <script>
+    (function () {
+      var teamChart = null;
+      var cachedMembers = [];
+
+      function renderChart(members) {
+        cachedMembers = members;
+        var canvas = document.getElementById("team-kpi-chart");
+        if (!canvas || typeof Chart === "undefined") return;
+        if (teamChart) teamChart.destroy();
+        teamChart = new Chart(canvas.getContext("2d"), {
+          type: "bar",
+          data: {
+            labels: members.map(function (m) { return m.name.split(" ")[0]; }),
+            datasets: [{
+              label: "On-Time %",
+              data: members.map(function (m) { return m.onTimeRate; }),
+              backgroundColor: App.utils.getCssVar("--chart-bar-best") || "#0D5C6E",
+              borderRadius: 4,
+              maxBarThickness: 40
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            animation: { duration: 150 },
+            plugins: { legend: { display: false } },
+            scales: {
+              x: { grid: { display: false }, ticks: { color: App.utils.getCssVar("--chart-tick") } },
+              y: { beginAtZero: true, max: 100, grid: { color: App.utils.getCssVar("--chart-grid") }, border: { display: false }, ticks: { color: App.utils.getCssVar("--chart-tick"), callback: function (v) { return v + "%"; } } }
+            }
+          }
+        });
+      }
+
+      function render() {
+        var notice = document.getElementById("team-notice-mount");
+        notice.innerHTML = "";
+
+        App.api.getTeamCapacity().then(function (data) {
+          var members = data.members || [];
+          var sum = data.summary || {};
+
+          document.getElementById("team-kpis").innerHTML = [
+            { label: "Active Members", value: String(sum.totalMembers != null ? sum.totalMembers : members.length) },
+            { label: "Assigned Tasks", value: String(sum.totalAssignedTasks || 0) },
+            { label: "Total Hours Logged", value: Number(sum.totalHoursLogged || 0).toFixed(1) + "h" },
+            { label: "Over Capacity", value: String(sum.overCapacityCount || 0) }
+          ].map(function (k) {
+            return '<article class="kpi-card"><span class="kpi-label">' + k.label + '</span><div class="kpi-value">' + k.value + "</div></article>";
+          }).join("");
+
+          document.getElementById("capacity-mount").innerHTML = members.map(function (m) {
+            return (
+              "<div>" +
+                '<div class="kpi-top" style="margin-bottom:6px;">' +
+                  '<span><strong class="table-primary-text">' + App.utils.escapeHtml(m.name) + '</strong> <span class="table-secondary-text">(' + App.utils.escapeHtml(m.title) + ")</span></span>" +
+                  '<span class="tabular-nums" style="font-size:12px;">' + Number(m.hoursLogged).toFixed(1) + "h / " + m.weeklyCapacity + "h" + (m.overCapacity ? ' <span class="badge badge-danger">Over</span>' : "") + "</span>" +
+                "</div>" +
+                '<div class="progress-track"><div class="progress-fill' + (m.overCapacity ? " progress-fill-danger" : "") + '" style="width:' + m.utilizationPct + '%;"></div></div>' +
+              "</div>"
+            );
+          }).join("");
+
+          renderChart(members);
+
+          document.getElementById("team-table-body").innerHTML = members.map(function (m) {
+            return (
+              "<tr>" +
+                '<td><div style="display:flex;align-items:center;gap:10px;"><span class="avatar avatar-sm">' + App.utils.escapeHtml(m.initials || "?") + '</span><div><div class="table-primary-text">' + App.utils.escapeHtml(m.name) + '</div><div class="table-secondary-text">' + App.utils.escapeHtml(m.title) + "</div></div></div></td>" +
+                '<td><span class="badge badge-neutral">' + App.utils.escapeHtml(m.role) + "</span></td>" +
+                '<td class="text-right tabular-nums">' + m.assignedTasks + "</td>" +
+                '<td class="text-right tabular-nums">' + m.completedTasks + "</td>" +
+                '<td class="text-right tabular-nums">' + Number(m.hoursLogged).toFixed(1) + "h</td>" +
+                '<td class="text-right"><input type="number" min="1" max="100" class="form-control tabular-nums" style="width:74px;height:30px;display:inline-block;text-align:right;padding:0 8px;" data-cap-id="' + m.id + '" value="' + m.weeklyCapacity + '"></td>' +
+                '<td class="text-right tabular-nums">' + m.avgRevisions + "</td>" +
+                '<td class="text-right"><span class="badge ' + (m.onTimeRate >= 90 ? "badge-success" : "badge-warning") + '">' + m.onTimeRate + "%</span></td>" +
+              "</tr>"
+            );
+          }).join("");
+
+          document.querySelectorAll("[data-cap-id]").forEach(function (inp) {
+            inp.addEventListener("change", function () {
+              var id = inp.getAttribute("data-cap-id");
+              App.api.updateMemberCapacity(id, inp.value).then(function () {
+                App.ui.toast("Weekly capacity updated.", "success");
+                render();
+              }).catch(function (err) {
+                App.ui.toast(err.message || "Could not update capacity.", "danger");
+              });
+            });
+          });
+        }).catch(function (err) {
+          notice.innerHTML =
+            '<div class="alert alert-warning"><div><strong>Access restricted:</strong> ' +
+            App.utils.escapeHtml(err.message || "Sign in as Super Admin or Manager to view Team & Capacity.") +
+            ' <a href="index.html" style="font-weight:700;text-decoration:underline;">Sign in</a></div></div>';
+        });
+      }
+
+      App.ui.renderShell({
+        activePage: "team",
+        title: "Team & Capacity",
+        onRoleChange: render,
+        onThemeChange: function () { if (cachedMembers.length) renderChart(cachedMembers); },
+        onResize: function () { if (teamChart) teamChart.resize(); }
+      });
+      render();
+    })();
+  </script>
+</body>
+</html>

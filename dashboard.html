@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard | Glonetech Solutions</title>
+  <link rel="icon" type="image/png" href="assets/logow2.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/layout.css">
+  <link rel="stylesheet" href="css/components.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="sidebar-mount"></aside>
+
+    <div class="main-wrapper">
+      <header id="topbar-mount"></header>
+
+      <main class="page-content">
+        <div class="page-header">
+          <div class="page-title-group">
+            <h1 class="page-title">Executive Overview</h1>
+            <p class="page-subtitle" id="dashboard-subtitle">Operational summary for December 2026 across finance, retainers, and delivery.</p>
+          </div>
+          <div class="page-actions" id="dashboard-actions">
+            <a href="invoices.html" class="btn btn-secondary">New Invoice</a>
+            <a href="projects.html" class="btn btn-primary">View Project Board</a>
+          </div>
+        </div>
+
+        <div id="role-notice-mount"></div>
+
+        <section class="kpi-grid kpi-grid-6" id="kpi-grid-mount" aria-label="Key performance indicators"></section>
+
+        <div class="grid-asymmetric">
+          <section class="card" id="revenue-panel">
+            <div class="card-header">
+              <div class="card-title-group">
+                <h2 class="card-title">Monthly Revenue Overview</h2>
+                <p class="card-subtitle">Best and worst inflow months over the last six months</p>
+              </div>
+              <a href="finance.html" class="btn btn-ghost btn-sm" id="revenue-panel-link">Open Finance</a>
+            </div>
+            <div class="card-body">
+              <div class="comparison-row" id="best-worst-mount"></div>
+              <div class="chart-container">
+                <canvas id="dashboard-revenue-chart" aria-label="Monthly inflow bar chart"></canvas>
+              </div>
+            </div>
+          </section>
+
+          <section class="card" id="metrics-panel">
+            <div class="card-header">
+              <div class="card-title-group">
+                <h2 class="card-title">Agency Ratios</h2>
+                <p class="card-subtitle">Mock ISP and LOSP operational metrics</p>
+              </div>
+              <span class="info-tip" tabindex="0" aria-label="Metric formula information">
+                <span id="ratios-info-icon"></span>
+                <span class="info-tip-content">Exact ISP and LOSP calculation formulas will connect to the Django backend once live accounting data is enabled.</span>
+              </span>
+            </div>
+            <div class="card-body stack-md" id="isp-losp-mount"></div>
+          </section>
+        </div>
+
+        <div class="grid-3">
+          <section class="card">
+            <div class="card-header">
+              <div class="card-title-group">
+                <h2 class="card-title">Upcoming Deadlines</h2>
+                <p class="card-subtitle">Active deliverables due soon</p>
+              </div>
+              <a href="projects.html" class="btn btn-ghost btn-sm">All Tasks</a>
+            </div>
+            <div class="list-group" id="deadlines-mount"></div>
+          </section>
+
+          <section class="card">
+            <div class="card-header">
+              <div class="card-title-group">
+                <h2 class="card-title">Follow-Ups &amp; Renewals</h2>
+                <p class="card-subtitle">Leads and expiring retainers</p>
+              </div>
+              <a href="crm.html" class="btn btn-ghost btn-sm">Open CRM</a>
+            </div>
+            <div class="list-group" id="renewals-mount"></div>
+          </section>
+
+          <section class="card">
+            <div class="card-header">
+              <div class="card-title-group">
+                <h2 class="card-title">Recent Activity</h2>
+                <p class="card-subtitle">Latest audit and workspace events</p>
+              </div>
+              <a href="admin.html" class="btn btn-ghost btn-sm" id="audit-link">Audit Logs</a>
+            </div>
+            <div class="list-group" id="activity-mount"></div>
+          </section>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+  <script src="js/mock-data.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/layout.js"></script>
+  <script>
+    (function () {
+      var revenueChart = null;
+      var cachedMonthly = [];
+
+      function statusBadgeClass(status) {
+        var map = {
+          "Urgent": "badge-danger",
+          "High": "badge-warning",
+          "Medium": "badge-info",
+          "Low": "badge-neutral"
+        };
+        return map[status] || "badge-neutral";
+      }
+
+      function renderChart(monthly) {
+        var canvas = document.getElementById("dashboard-revenue-chart");
+        if (!canvas || typeof Chart === "undefined") return;
+        cachedMonthly = monthly;
+
+        var inflows = monthly.map(function (m) { return m.inflow; });
+        var maxVal = Math.max.apply(null, inflows);
+        var minVal = Math.min.apply(null, inflows);
+
+        var bestColor = App.utils.getCssVar("--chart-bar-best") || "#0D5C6E";
+        var worstColor = App.utils.getCssVar("--chart-bar-worst") || "#111315";
+        var defColor = App.utils.getCssVar("--chart-bar-default") || "#C9CDD4";
+        var gridColor = App.utils.getCssVar("--chart-grid") || "#ECEEF0";
+        var tickColor = App.utils.getCssVar("--chart-tick") || "#5C636E";
+
+        var barColors = monthly.map(function (m) {
+          if (m.inflow === maxVal) return bestColor;
+          if (m.inflow === minVal) return worstColor;
+          return defColor;
+        });
+
+        if (revenueChart) revenueChart.destroy();
+
+        revenueChart = new Chart(canvas.getContext("2d"), {
+          type: "bar",
+          data: {
+            labels: monthly.map(function (m) { return m.month.replace(" 2026", ""); }),
+            datasets: [{
+              label: "Monthly Inflow",
+              data: inflows,
+              backgroundColor: barColors,
+              borderRadius: 4,
+              borderSkipped: false,
+              maxBarThickness: 44
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            animation: { duration: 150 },
+            plugins: {
+              legend: { display: false },
+              tooltip: {
+                backgroundColor: "#111315",
+                padding: 10,
+                callbacks: {
+                  label: function (ctx) {
+                    return "Inflow: " + App.utils.formatCurrency(ctx.parsed.y);
+                  }
+                }
+              }
+            },
+            scales: {
+              x: {
+                grid: { display: false },
+                ticks: { color: tickColor, font: { family: "Public Sans, sans-serif", size: 12 } }
+              },
+              y: {
+                beginAtZero: true,
+                grid: { color: gridColor },
+                border: { display: false },
+                ticks: {
+                  color: tickColor,
+                  font: { family: "Public Sans, sans-serif", size: 12 },
+                  callback: function (value) {
+                    return App.utils.formatCurrencyShort(value);
+                  }
+                }
+              }
+            }
+          }
+        });
+      }
+
+      function renderDashboard() {
+        var role = App.api.getActiveRoleName();
+        var perms = App.api.getPermissionsForRole(role);
+        var fallbackDb = App.api.getDbSync();
+
+        var finPromise = perms.can_view_finance
+          ? App.api.getFinanceData().catch(function () { return { transactions: fallbackDb.transactions, monthlyRevenue: fallbackDb.monthlyRevenue }; })
+          : Promise.resolve({ transactions: [], monthlyRevenue: fallbackDb.monthlyRevenue });
+        var invPromise = perms.can_manage_invoices
+          ? App.api.getInvoicesData().catch(function () { return { invoices: fallbackDb.invoices }; })
+          : Promise.resolve({ invoices: fallbackDb.invoices });
+        var crmPromise = App.api.getCrmData().catch(function () { return { leads: fallbackDb.leads, clients: fallbackDb.clients }; });
+        var tasksPromise = App.api.getProjectsData().catch(function () { return { tasks: fallbackDb.tasks || [] }; });
+        var auditPromise = perms.can_view_audit_logs
+          ? App.api.getAuditLogs().catch(function () { return fallbackDb.auditLogs; })
+          : Promise.resolve(fallbackDb.auditLogs);
+
+        Promise.all([finPromise, invPromise, crmPromise, tasksPromise, auditPromise]).then(function (res) {
+          var db = {
+            transactions: res[0].transactions || [],
+            monthlyRevenue: res[0].monthlyRevenue || fallbackDb.monthlyRevenue,
+            invoices: res[1].invoices || [],
+            leads: res[2].leads || [],
+            clients: res[2].clients || [],
+            tasks: res[3].tasks || [],
+            auditLogs: res[4] || []
+          };
+          var noticeMount = document.getElementById("role-notice-mount");
+          var subtitle = document.getElementById("dashboard-subtitle");
+          var actions = document.getElementById("dashboard-actions");
+          var revenueLink = document.getElementById("revenue-panel-link");
+          var auditLink = document.getElementById("audit-link");
+          var ratiosInfo = document.getElementById("ratios-info-icon");
+
+          if (ratiosInfo) ratiosInfo.innerHTML = App.ui.icon("info");
+
+          if (role === "Client") {
+            noticeMount.innerHTML =
+              '<div class="alert alert-info">' +
+                '<div><strong>Client Preview Active:</strong> External clients only have access to their restricted portal. ' +
+                '<a href="portal.html" style="font-weight:700;text-decoration:underline;">Open Client Portal</a></div>' +
+              "</div>";
+          } else {
+            noticeMount.innerHTML = "";
+          }
+
+          subtitle.textContent = "Viewing workspace as " + role + ". Operational summary for December 2026.";
+
+          actions.innerHTML =
+            (perms.can_manage_invoices ? '<a href="invoices.html" class="btn btn-secondary">New Invoice</a>' : "") +
+            '<a href="projects.html" class="btn btn-primary">View Project Board</a>';
+
+          if (revenueLink) revenueLink.style.display = perms.can_view_finance ? "inline-flex" : "none";
+          if (auditLink) auditLink.style.display = perms.can_view_audit_logs ? "inline-flex" : "none";
+
+          var decInflow = db.transactions.filter(function (t) { return t.type === "Inflow"; }).reduce(function (sum, t) { return sum + Number(t.amount); }, 0);
+          var decOutflow = db.transactions.filter(function (t) { return t.type === "Outflow"; }).reduce(function (sum, t) { return sum + Number(t.amount); }, 0);
+          var netProfit = decInflow - decOutflow;
+          var activeRetainers = db.clients.filter(function (c) { return c.status === "Active"; }).length;
+          var overdueInvoices = db.invoices.filter(function (i) { return i.status === "Overdue"; }).length;
+          var openTasks = db.tasks.filter(function (t) { return t.status !== "Completed" && t.status !== "Approved"; }).length;
+
+          var cards = [];
+          if (perms.can_view_finance) {
+            cards.push(
+              { label: "Monthly Inflow", value: App.utils.formatCurrency(decInflow), icon: "trending-up", meta: '<span class="badge badge-success">+6.2%</span> vs last quarter avg' },
+              { label: "Monthly Outflow", value: App.utils.formatCurrency(decOutflow), icon: "trending-down", meta: "Payroll, production, and tools" },
+              { label: "Net Profit", value: App.utils.formatCurrency(netProfit), icon: "wallet", meta: '<span class="badge badge-brand">' + Math.round((netProfit / (decInflow || 1)) * 100) + "% margin</span> current month" }
+            );
+          }
+          cards.push(
+            { label: "Active Retainers", value: String(activeRetainers), icon: "repeat", meta: "Monthly recurring client accounts" },
+            { label: "Overdue Invoices", value: String(overdueInvoices), icon: "alert-circle", meta: overdueInvoices > 0 ? '<span class="badge badge-danger">Action needed</span> follow up pending' : '<span class="badge badge-success">All current</span>' },
+            { label: "Open Tasks", value: String(openTasks), icon: "check-square", meta: "Across active creative boards" }
+          );
+
+          document.getElementById("kpi-grid-mount").innerHTML = cards.map(function (c) {
+            return (
+              '<article class="kpi-card">' +
+                '<div class="kpi-top">' +
+                  '<span class="kpi-label">' + App.utils.escapeHtml(c.label) + "</span>" +
+                  '<span class="kpi-icon-box">' + App.ui.icon(c.icon) + "</span>" +
+                "</div>" +
+                '<div class="kpi-value">' + App.utils.escapeHtml(c.value) + "</div>" +
+                '<div class="kpi-meta">' + c.meta + "</div>" +
+              "</article>"
+            );
+          }).join("");
+
+          var monthly = db.monthlyRevenue;
+          var best = monthly.reduce(function (a, b) { return b.inflow > a.inflow ? b : a; });
+          var worst = monthly.reduce(function (a, b) { return b.inflow < a.inflow ? b : a; });
+
+          document.getElementById("best-worst-mount").innerHTML =
+            '<div class="comparison-box best">' +
+              '<div class="comparison-tag">Best Month</div>' +
+              '<div class="comparison-month">' + App.utils.escapeHtml(best.month) + "</div>" +
+              '<div class="comparison-amount">' + App.utils.formatCurrency(best.inflow) + "</div>" +
+            "</div>" +
+            '<div class="comparison-box worst">' +
+              '<div class="comparison-tag">Lowest Month</div>' +
+              '<div class="comparison-month">' + App.utils.escapeHtml(worst.month) + "</div>" +
+              '<div class="comparison-amount">' + App.utils.formatCurrency(worst.inflow) + "</div>" +
+            "</div>";
+
+          renderChart(monthly);
+
+          var ispScore = Math.min(100, Math.round((decInflow / (decOutflow || 1)) * 42));
+          var lospScore = Math.round((overdueInvoices / (db.invoices.length || 1)) * 100);
+          document.getElementById("isp-losp-mount").innerHTML =
+            '<div class="comparison-box">' +
+              '<div class="kpi-top">' +
+                '<span class="kpi-label">ISP Index (Mock)</span>' +
+                '<span class="badge badge-success">Healthy</span>' +
+              "</div>" +
+              '<div class="comparison-amount">' + ispScore + "%</div>" +
+              '<div class="progress-track" style="margin-top:8px;"><div class="progress-fill" style="width:' + ispScore + '%;"></div></div>' +
+              '<div class="table-secondary-text" style="margin-top:6px;">Indicator for service profitability stability.</div>' +
+            "</div>" +
+            '<div class="comparison-box">' +
+              '<div class="kpi-top">' +
+                '<span class="kpi-label">LOSP Ratio (Mock)</span>' +
+                '<span class="badge badge-warning">Monitor</span>' +
+              "</div>" +
+              '<div class="comparison-amount">' + lospScore + "%</div>" +
+              '<div class="progress-track" style="margin-top:8px;"><div class="progress-fill" style="width:' + lospScore + '%;background-color:var(--color-warning-solid);"></div></div>' +
+              '<div class="table-secondary-text" style="margin-top:6px;">Late outstanding service payments ratio.</div>' +
+            "</div>";
+
+          var revPanel = document.getElementById("revenue-panel");
+          var metPanel = document.getElementById("metrics-panel");
+          revPanel.style.display = perms.can_view_finance ? "" : "none";
+          metPanel.style.display = perms.can_view_finance ? "" : "none";
+
+          var upcoming = db.tasks.filter(function (t) { return t.status !== "Completed" && t.status !== "Approved"; }).slice(0, 4);
+          document.getElementById("deadlines-mount").innerHTML = upcoming.map(function (t) {
+            var client = db.clients.find(function (c) { return c.id === t.clientId; });
+            return (
+              '<div class="list-item">' +
+                '<div class="list-item-main">' +
+                  '<div class="list-item-title">' + App.utils.escapeHtml(t.title) + "</div>" +
+                  '<div class="list-item-meta">' + App.utils.escapeHtml(client ? client.name : "Internal") + ", due " + App.utils.formatDate(t.dueDate) + "</div>" +
+                "</div>" +
+                '<span class="badge ' + statusBadgeClass(t.priority) + '">' + App.utils.escapeHtml(t.priority) + "</span>" +
+              "</div>"
+            );
+          }).join("");
+
+          var renewals = db.clients.slice(0, 2).map(function (c) {
+            return {
+              title: c.name + " retainer renewal",
+              meta: App.utils.formatCurrency(c.retainerAmount) + " monthly, renews " + App.utils.formatDate(c.renewalDate),
+              badge: "Renewal",
+              badgeClass: "badge-warning"
+            };
+          });
+          var followUps = db.leads.slice(0, 2).map(function (l) {
+            return {
+              title: "Follow up: " + l.company,
+              meta: l.contact + ", next touch " + App.utils.formatDate(l.followUpDate),
+              badge: l.stage,
+              badgeClass: "badge-info"
+            };
+          });
+          document.getElementById("renewals-mount").innerHTML = renewals.concat(followUps).map(function (item) {
+            return (
+              '<div class="list-item">' +
+                '<div class="list-item-main">' +
+                  '<div class="list-item-title">' + App.utils.escapeHtml(item.title) + "</div>" +
+                  '<div class="list-item-meta">' + App.utils.escapeHtml(item.meta) + "</div>" +
+                "</div>" +
+                '<span class="badge ' + item.badgeClass + '">' + App.utils.escapeHtml(item.badge) + "</span>" +
+              "</div>"
+            );
+          }).join("");
+
+          document.getElementById("activity-mount").innerHTML = db.auditLogs.slice(0, 4).map(function (log) {
+            return (
+              '<div class="list-item">' +
+                '<div class="list-item-main">' +
+                  '<div class="list-item-title">' + App.utils.escapeHtml(log.action) + "</div>" +
+                  '<div class="list-item-meta">' + App.utils.escapeHtml(log.detail) + "</div>" +
+                "</div>" +
+                '<span class="table-secondary-text tabular-nums">' + App.utils.escapeHtml(log.timestamp.slice(5)) + "</span>" +
+              "</div>"
+            );
+          }).join("");
+        });
+      }
+
+      App.ui.renderShell({
+        activePage: "dashboard",
+        title: "Dashboard",
+        onRoleChange: renderDashboard,
+        onCurrencyChange: renderDashboard,
+        onThemeChange: function () {
+          if (cachedMonthly.length) renderChart(cachedMonthly);
+        },
+        onResize: function () {
+          if (revenueChart) revenueChart.resize();
+        }
+      });
+
+      renderDashboard();
+    })();
+  </script>
+</body>
+</html>

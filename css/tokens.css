@@ -1,0 +1,191 @@
+/* Glonetech Solutions: Design Tokens
+ * Black and white neutral palette with a restrained touch of the logo teal-green (#0D5C6E).
+ * Flat solid colors only. Zero gradients, zero glows, zero neon accents.
+ * Supports both Light Mode (default) and Dark Mode ([data-theme="dark"]).
+ */
+
+:root {
+  /* Typography */
+  --font-sans: "Public Sans", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --text-xs: 0.75rem;      /* 12px */
+  --text-sm: 0.8125rem;    /* 13px */
+  --text-base: 0.875rem;   /* 14px */
+  --text-md: 0.9375rem;    /* 15px */
+  --text-lg: 1.0625rem;    /* 17px */
+  --text-xl: 1.25rem;      /* 20px */
+  --text-2xl: 1.5rem;      /* 24px */
+  --text-3xl: 1.75rem;     /* 28px */
+
+  /* Light Mode: Crisp Black & White Neutral Surfaces */
+  --color-bg: #F5F6F7;
+  --color-surface: #FFFFFF;
+  --color-surface-subtle: #FAFAFB;
+  --color-surface-hover: #F0F1F3;
+  --color-surface-active: #E5E7EB;
+  --color-overlay: rgba(10, 12, 14, 0.50);
+
+  /* Light Mode: Neutral Borders */
+  --color-border: #E2E4E8;
+  --color-border-strong: #C9CDD4;
+  --color-divider: #ECEEF0;
+
+  /* Light Mode: Black & Charcoal Text */
+  --color-text: #111315;
+  --color-text-secondary: #373D45;
+  --color-text-muted: #5C636E;
+  --color-text-subtle: #78808C;
+  --color-text-inverse: #FFFFFF;
+
+  /* Primary Button (Sharp Black in Light Mode) */
+  --color-primary-btn: #111315;
+  --color-primary-btn-hover: #262A30;
+  --color-primary-btn-text: #FFFFFF;
+
+  /* Touch of Logo Teal-Green Accent */
+  --color-brand: #0D5C6E;
+  --color-brand-hover: #094553;
+  --color-brand-active: #06323D;
+  --color-brand-soft: #ECF4F6;
+  --color-brand-border: #BCD6DC;
+
+  /* Semantic Status Palette (Flat tinted backgrounds, high-contrast dark text) */
+  --color-success-bg: #EDF7F1;
+  --color-success-border: #B9DEC8;
+  --color-success-text: #14532D;
+  --color-success-solid: #1B6B46;
+
+  --color-warning-bg: #FDF6E7;
+  --color-warning-border: #EBD09B;
+  --color-warning-text: #7C4A03;
+  --color-warning-solid: #A16207;
+
+  --color-danger-bg: #FCF0F0;
+  --color-danger-border: #E8B8B8;
+  --color-danger-text: #8B1E1E;
+  --color-danger-solid: #9F2424;
+  --color-danger-hover: #821C1C;
+
+  --color-info-bg: #ECF4F6;
+  --color-info-border: #BCD6DC;
+  --color-info-text: #0D5C6E;
+  --color-info-solid: #0D5C6E;
+
+  --color-neutral-bg: #F3F4F6;
+  --color-neutral-border: #D1D5DB;
+  --color-neutral-text: #2D333B;
+
+  /* Chart Surface Tokens */
+  --chart-grid: #ECEEF0;
+  --chart-tick: #5C636E;
+  --chart-bar-default: #C9CDD4;
+  --chart-bar-best: #0D5C6E;
+  --chart-bar-worst: #111315;
+
+  /* Layout Dimensions */
+  --sidebar-width: 248px;
+  --sidebar-collapsed-width: 68px;
+  --topbar-height: 60px;
+
+  /* Spacing Scale */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+
+  /* Border Radius */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-full: 999px;
+
+  /* Minimal Neutral Shadows (Strictly for floating menus, drawers, modals) */
+  --shadow-none: none;
+  --shadow-sm: 0 1px 2px rgba(10, 12, 14, 0.05);
+  --shadow-dropdown: 0 6px 18px rgba(10, 12, 14, 0.10);
+  --shadow-modal: 0 12px 32px rgba(10, 12, 14, 0.16);
+
+  /* Transitions (Subtle, functional only: 120ms to 150ms) */
+  --transition-fast: 120ms ease;
+  --transition-base: 150ms ease;
+
+  /* Z-index Layers */
+  --z-sidebar: 40;
+  --z-topbar: 30;
+  --z-backdrop: 50;
+  --z-drawer: 60;
+  --z-modal: 70;
+  --z-popover: 80;
+  --z-toast: 90;
+}
+
+/* Dark Mode Tokens (Flat Near-Black, Crisp White, Touch of Logo Teal-Green) */
+[data-theme="dark"] {
+  --color-bg: #0C0D0F;
+  --color-surface: #141619;
+  --color-surface-subtle: #1A1D21;
+  --color-surface-hover: #22262B;
+  --color-surface-active: #2B3037;
+  --color-overlay: rgba(0, 0, 0, 0.68);
+
+  --color-border: #262A30;
+  --color-border-strong: #363C45;
+  --color-divider: #20242A;
+
+  --color-text: #F4F5F7;
+  --color-text-secondary: #D0D4DC;
+  --color-text-muted: #9BA2AE;
+  --color-text-subtle: #747B87;
+  --color-text-inverse: #111315;
+
+  /* Primary Button (Crisp White in Dark Mode) */
+  --color-primary-btn: #F4F5F7;
+  --color-primary-btn-hover: #E2E4E8;
+  --color-primary-btn-text: #111315;
+
+  /* Logo Teal-Green Accent calibrated for dark backgrounds */
+  --color-brand: #3299AE;
+  --color-brand-hover: #47ADC2;
+  --color-brand-active: #267E90;
+  --color-brand-soft: #12262B;
+  --color-brand-border: #1E4954;
+
+  /* Semantic Status Palette (Flat Dark Tints) */
+  --color-success-bg: #11241A;
+  --color-success-border: #1E4D33;
+  --color-success-text: #7CD49F;
+  --color-success-solid: #237A50;
+
+  --color-warning-bg: #261D0D;
+  --color-warning-border: #594114;
+  --color-warning-text: #E9BC65;
+  --color-warning-solid: #B57614;
+
+  --color-danger-bg: #291313;
+  --color-danger-border: #5E2525;
+  --color-danger-text: #F19B9B;
+  --color-danger-solid: #B33030;
+  --color-danger-hover: #962727;
+
+  --color-info-bg: #12262B;
+  --color-info-border: #1E4954;
+  --color-info-text: #6EC4D6;
+  --color-info-solid: #257D8F;
+
+  --color-neutral-bg: #1E2126;
+  --color-neutral-border: #363C45;
+  --color-neutral-text: #D0D4DC;
+
+  --chart-grid: #23272E;
+  --chart-tick: #9BA2AE;
+  --chart-bar-default: #3A404A;
+  --chart-bar-best: #3299AE;
+  --chart-bar-worst: #E2E4E8;
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.30);
+  --shadow-dropdown: 0 6px 18px rgba(0, 0, 0, 0.45);
+  --shadow-modal: 0 12px 32px rgba(0, 0, 0, 0.55);
+}

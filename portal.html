@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Client Portal | Glonetech Solutions</title>
+  <link rel="icon" type="image/png" href="assets/logow2.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/layout.css">
+  <link rel="stylesheet" href="css/components.css">
+</head>
+<body>
+  <div class="portal-shell">
+    <header class="portal-topbar">
+      <a href="portal.html" style="display:flex;align-items:center;gap:10px;text-decoration:none;">
+        <img src="assets/logow4.png" alt="Glonetech Solutions" class="portal-logo-img brand-logo-img">
+      </a>
+      <div style="display:flex;align-items:center;gap:8px;">
+        <div class="role-switcher-wrap" title="Switch display currency">
+          <select id="portal-currency-select" class="role-switcher-select" aria-label="Currency"></select>
+        </div>
+        <button type="button" id="portal-theme-btn" class="icon-btn icon-btn-bordered" aria-label="Switch color theme"></button>
+        <a href="index.html" class="btn btn-ghost btn-sm">Sign Out</a>
+      </div>
+    </header>
+
+    <main class="page-content" style="max-width:1120px;">
+      <div class="page-header">
+        <div class="page-title-group">
+          <h1 class="page-title" id="portal-title">Northstar Coffee Co. Portal</h1>
+          <p class="page-subtitle">Review deliverables awaiting approval, access final exports, and view your invoices.</p>
+        </div>
+      </div>
+
+      <section class="card" style="margin-bottom:var(--space-5);">
+        <div class="card-header"><h2 class="card-title">Deliverables Awaiting Approval</h2></div>
+        <div class="list-group" id="portal-deliverables"></div>
+      </section>
+
+      <div class="grid-2">
+        <section class="card">
+          <div class="card-header"><h2 class="card-title">Final Files &amp; Downloads</h2></div>
+          <div class="list-group" id="portal-assets"></div>
+        </section>
+
+        <section class="card">
+          <div class="card-header"><h2 class="card-title">Your Invoices</h2></div>
+          <div class="list-group" id="portal-invoices"></div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <div id="modal-root"></div>
+
+  <script src="js/mock-data.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/layout.js"></script>
+  <script>
+    (function () {
+      App.ui.mountThemeToggle("portal-theme-btn");
+      App.ui.mountCurrencySelect("portal-currency-select", function () { render(); });
+      var CLIENT_ID = "CLI-01";
+
+      function render() {
+        var db = App.api.getDbSync();
+        var client = db.clients.find(function (c) { return c.id === CLIENT_ID; }) || db.clients[0];
+        document.getElementById("portal-title").textContent = client.name + " Portal";
+
+        var delivs = db.tasks.filter(function (t) { return t.clientId === client.id && (t.status === "Client Review" || t.status === "Approved"); });
+        document.getElementById("portal-deliverables").innerHTML = delivs.length ? delivs.map(function (t) {
+          return (
+            '<div class="list-item">' +
+              '<div class="list-item-main"><div class="list-item-title">' + App.utils.escapeHtml(t.title) + '</div><div class="list-item-meta">Due ' + App.utils.formatDate(t.dueDate) + "</div></div>" +
+              '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">' +
+                '<span class="badge ' + (t.status === "Approved" ? "badge-success" : "badge-brand") + '">' + t.status + "</span>" +
+                (t.status === "Client Review"
+                  ? '<button type="button" class="btn btn-accent btn-sm" data-approve="' + t.id + '">Approve</button> <button type="button" class="btn btn-secondary btn-sm" data-rev="' + t.id + '">Request Revisions</button>'
+                  : "") +
+              "</div>" +
+            "</div>"
+          );
+        }).join("") : '<div class="empty-state">No deliverables awaiting approval right now.</div>';
+
+        var assets = db.assets.filter(function (a) { return a.clientId === client.id; });
+        document.getElementById("portal-assets").innerHTML = assets.map(function (a) {
+          return '<div class="list-item"><div class="list-item-main"><div class="list-item-title">' + App.utils.escapeHtml(a.title) + '</div><div class="list-item-meta">' + a.format + " | " + a.version + '</div></div><a href="' + App.utils.escapeHtml(a.url) + '" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">Download</a></div>';
+        }).join("");
+
+        var invs = db.invoices.filter(function (i) { return i.clientId === client.id; });
+        document.getElementById("portal-invoices").innerHTML = invs.map(function (i) {
+          var total = i.items.reduce(function (s, it) { return s + it.qty * it.rate; }, 0);
+          return '<div class="list-item"><div class="list-item-main"><div class="list-item-title">' + i.id + '</div><div class="list-item-meta">Due ' + App.utils.formatDate(i.dueDate) + " | " + App.utils.formatCurrency(total) + '</div></div><span class="badge ' + (i.status === "Paid" ? "badge-success" : "badge-warning") + '">' + i.status + "</span></div>";
+        }).join("");
+
+        document.querySelectorAll("[data-approve]").forEach(function (b) {
+          b.addEventListener("click", function () {
+            App.api.updateTaskStatus(b.getAttribute("data-approve"), "Approved").then(function () {
+              App.ui.toast("Deliverable approved. Thank you!", "success");
+              render();
+            });
+          });
+        });
+        document.querySelectorAll("[data-rev]").forEach(function (b) {
+          b.addEventListener("click", function () {
+            App.api.updateTaskStatus(b.getAttribute("data-rev"), "In Progress").then(function () {
+              App.ui.toast("Revision request sent to the production team.", "info");
+              render();
+            });
+          });
+        });
+      }
+
+      render();
+    })();
+  </script>
+</body>
+</html>

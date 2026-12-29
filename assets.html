@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Asset Library | Glonetech Solutions</title>
+  <link rel="icon" type="image/png" href="assets/logow2.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/layout.css">
+  <link rel="stylesheet" href="css/components.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="sidebar-mount"></aside>
+    <div class="main-wrapper">
+      <header id="topbar-mount"></header>
+      <main class="page-content">
+        <div class="page-header">
+          <div class="page-title-group">
+            <h1 class="page-title">Digital Asset Management</h1>
+            <p class="page-subtitle">Organize client brand kits, logos, raw footage, working files, and final exports.</p>
+          </div>
+          <div class="page-actions">
+            <button type="button" id="add-asset-btn" class="btn btn-primary">Add Asset Link</button>
+          </div>
+        </div>
+
+        <div class="card" style="margin-bottom:var(--space-5);">
+          <div class="card-header">
+            <div class="filter-bar">
+              <select id="asset-client-filter" class="form-control" style="width:180px;height:34px;"></select>
+              <select id="asset-cat-filter" class="form-control" style="width:160px;height:34px;">
+                <option value="">All Categories</option>
+                <option>Brand Kits</option>
+                <option>Logos</option>
+                <option>Raw Footage</option>
+                <option>Working Files</option>
+                <option>Final Exports</option>
+              </select>
+            </div>
+          </div>
+          <div class="card-body">
+            <div class="asset-grid" id="asset-grid-mount"></div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <div id="modal-root"></div>
+
+  <script src="js/mock-data.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/layout.js"></script>
+  <script>
+    (function () {
+      function openAddModal() {
+        var db = App.api.getDbSync();
+        var root = document.getElementById("modal-root");
+        var opts = db.clients.map(function (c) { return '<option value="' + c.id + '">' + App.utils.escapeHtml(c.name) + "</option>"; }).join("");
+        root.innerHTML =
+          '<div class="modal-backdrop"><div class="modal-dialog">' +
+            '<div class="modal-header"><h2 class="modal-title">Add Asset Metadata</h2><button type="button" class="icon-btn" id="as-close">' + App.ui.icon("x") + "</button></div>" +
+            '<form id="as-form"><div class="modal-body">' +
+              '<div class="form-group"><label class="form-label">Asset Title</label><input type="text" id="as-title" class="form-control" required></div>' +
+              '<div class="form-row">' +
+                '<div class="form-group"><label class="form-label">Client</label><select id="as-client" class="form-control">' + opts + "</select></div>" +
+                '<div class="form-group"><label class="form-label">Category</label><select id="as-cat" class="form-control"><option>Brand Kits</option><option>Logos</option><option>Raw Footage</option><option>Working Files</option><option>Final Exports</option></select></div>' +
+              "</div>" +
+              '<div class="form-row">' +
+                '<div class="form-group"><label class="form-label">Format</label><input type="text" id="as-fmt" class="form-control" value="MP4" required></div>' +
+                '<div class="form-group"><label class="form-label">Version</label><input type="text" id="as-ver" class="form-control" value="v1.0" required></div>' +
+              "</div>" +
+              '<div class="form-group"><label class="form-label">External URL</label><input type="url" id="as-url" class="form-control" placeholder="https://drive.google.com/..." required></div>' +
+            '</div><div class="modal-footer"><button type="button" class="btn btn-secondary" id="as-cancel">Cancel</button><button type="submit" class="btn btn-primary">Save Asset</button></div></form>' +
+          "</div></div>";
+        function close() { root.innerHTML = ""; }
+        document.getElementById("as-close").addEventListener("click", close);
+        document.getElementById("as-cancel").addEventListener("click", close);
+        document.getElementById("as-form").addEventListener("submit", function (e) {
+          e.preventDefault();
+          var d = App.api.getDbSync();
+          d.assets.unshift({
+            id: "AST-" + Math.floor(800 + Math.random() * 199),
+            title: document.getElementById("as-title").value.trim(),
+            clientId: document.getElementById("as-client").value,
+            category: document.getElementById("as-cat").value,
+            format: document.getElementById("as-fmt").value.trim().toUpperCase(),
+            version: document.getElementById("as-ver").value.trim(),
+            uploadDate: "2026-12-29",
+            url: document.getElementById("as-url").value.trim()
+          });
+          localStorage.setItem(App.config.storageKey, JSON.stringify(d));
+          close();
+          App.ui.toast("Asset link saved.", "success");
+          render();
+        });
+      }
+
+      function render() {
+        var db = App.api.getDbSync();
+        var cf = document.getElementById("asset-client-filter");
+        if (!cf.options.length) {
+          cf.innerHTML = '<option value="">All Clients</option>' + db.clients.map(function (c) { return '<option value="' + c.id + '">' + App.utils.escapeHtml(c.name) + "</option>"; }).join("");
+        }
+        var cVal = cf.value;
+        var catVal = document.getElementById("asset-cat-filter").value;
+        var items = db.assets.filter(function (a) {
+          if (cVal && a.clientId !== cVal) return false;
+          if (catVal && a.category !== catVal) return false;
+          return true;
+        });
+
+        document.getElementById("asset-grid-mount").innerHTML = items.length ? items.map(function (a) {
+          var c = db.clients.find(function (x) { return x.id === a.clientId; });
+          return (
+            '<article class="card"><div class="card-body stack-sm">' +
+              '<div class="kpi-top"><span class="badge badge-brand">' + App.utils.escapeHtml(a.format) + '</span><span class="badge badge-neutral">' + App.utils.escapeHtml(a.version) + "</span></div>" +
+              '<div class="table-primary-text" style="margin-top:4px;">' + App.utils.escapeHtml(a.title) + "</div>" +
+              '<div class="table-secondary-text">' + App.utils.escapeHtml(c ? c.name : "Internal") + " | " + App.utils.escapeHtml(a.category) + "</div>" +
+              '<div class="table-secondary-text tabular-nums">Uploaded ' + App.utils.formatDate(a.uploadDate) + "</div>" +
+              '<div style="display:flex;gap:8px;margin-top:6px;">' +
+                '<a href="' + App.utils.escapeHtml(a.url) + '" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">Open Link</a>' +
+                '<button type="button" class="btn btn-ghost btn-sm" data-copy="' + App.utils.escapeHtml(a.url) + '">Copy URL</button>' +
+              "</div>" +
+            "</div></article>"
+          );
+        }).join("") : '<div class="empty-state">No assets match these filters.</div>';
+
+        document.querySelectorAll("[data-copy]").forEach(function (b) {
+          b.addEventListener("click", function () {
+            if (navigator.clipboard) navigator.clipboard.writeText(b.getAttribute("data-copy"));
+            App.ui.toast("Asset link copied.", "success");
+          });
+        });
+      }
+
+      document.getElementById("asset-client-filter").addEventListener("change", render);
+      document.getElementById("asset-cat-filter").addEventListener("change", render);
+      document.getElementById("add-asset-btn").addEventListener("click", openAddModal);
+
+      App.ui.renderShell({ activePage: "assets", title: "Asset Library", onRoleChange: render });
+      render();
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Proposals | Glonetech Solutions</title>
+  <link rel="icon" type="image/png" href="assets/logow2.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/layout.css">
+  <link rel="stylesheet" href="css/components.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="sidebar-mount"></aside>
+    <div class="main-wrapper">
+      <header id="topbar-mount"></header>
+      <main class="page-content">
+        <div class="page-header">
+          <div class="page-title-group">
+            <h1 class="page-title">Proposals &amp; Contracts Hub</h1>
+            <p class="page-subtitle">Manage scopes of work, e-signature statuses, and convert approved proposals into invoices.</p>
+          </div>
+          <div class="page-actions">
+            <button type="button" id="new-prop-btn" class="btn btn-primary">New Proposal</button>
+          </div>
+        </div>
+
+        <section class="card" style="margin-bottom:var(--space-5);">
+          <div class="card-header"><h2 class="card-title">Active Proposals &amp; Contracts</h2></div>
+          <div class="card-body-flush table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Proposal</th>
+                  <th>Client</th>
+                  <th>Status</th>
+                  <th>E-Signature</th>
+                  <th class="text-right">Value</th>
+                  <th class="text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="prop-body"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="grid-3">
+          <article class="card"><div class="card-body"><div class="kpi-label">Template</div><h3 style="margin:6px 0 4px;">Monthly Video Retainer</h3><p class="table-secondary-text">Short-form Reels, TikTok editing, scripting, and raw archive.</p><button type="button" class="btn btn-secondary btn-sm" style="margin-top:12px;" data-tpl="Monthly Video Retainer">Use Template</button></div></article>
+          <article class="card"><div class="card-body"><div class="kpi-label">Template</div><h3 style="margin:6px 0 4px;">Brand Identity Package</h3><p class="table-secondary-text">Logo suite, typography, brand guidelines, and social kit.</p><button type="button" class="btn btn-secondary btn-sm" style="margin-top:12px;" data-tpl="Brand Identity Package">Use Template</button></div></article>
+          <article class="card"><div class="card-body"><div class="kpi-label">Template</div><h3 style="margin:6px 0 4px;">Campaign Launch Sprint</h3><p class="table-secondary-text">Concept deck, hero video cut, ad variations, and reporting.</p><button type="button" class="btn btn-secondary btn-sm" style="margin-top:12px;" data-tpl="Campaign Launch Sprint">Use Template</button></div></article>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <div id="modal-root"></div>
+
+  <script src="js/mock-data.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/layout.js"></script>
+  <script>
+    (function () {
+      function badgeClass(s) {
+        return { Approved: "badge-success", Signed: "badge-success", Sent: "badge-info", Viewed: "badge-brand", Draft: "badge-neutral", Expired: "badge-danger" }[s] || "badge-neutral";
+      }
+
+      function openScopeModal(p) {
+        var root = document.getElementById("modal-root");
+        root.innerHTML =
+          '<div class="modal-backdrop"><div class="modal-dialog">' +
+            '<div class="modal-header"><h2 class="modal-title">' + App.utils.escapeHtml(p.title) + '</h2><button type="button" class="icon-btn" id="sc-close">' + App.ui.icon("x") + "</button></div>" +
+            '<div class="modal-body stack-md">' +
+              '<div><span class="badge ' + badgeClass(p.status) + '">' + p.status + '</span> <span class="badge badge-neutral">' + p.signatureStatus + "</span></div>" +
+              '<div><div class="kpi-label">Client</div><div class="table-primary-text" style="margin-top:4px;">' + App.utils.escapeHtml(p.clientName) + "</div></div>" +
+              '<div><div class="kpi-label">Scope of Work</div><p style="margin:6px 0 0;color:var(--color-text-secondary);">' + App.utils.escapeHtml(p.scope) + "</p></div>" +
+            '</div><div class="modal-footer">' +
+              (p.status === "Approved" ? '<button type="button" class="btn btn-accent" id="sc-convert">Convert to Invoice</button>' : '<button type="button" class="btn btn-secondary" id="sc-approve">Mark Approved</button>') +
+              '<button type="button" class="btn btn-primary" id="sc-done">Close</button>' +
+            "</div></div></div>";
+        function close() { root.innerHTML = ""; }
+        document.getElementById("sc-close").addEventListener("click", close);
+        document.getElementById("sc-done").addEventListener("click", close);
+        var approveBtn = document.getElementById("sc-approve");
+        if (approveBtn) {
+          approveBtn.addEventListener("click", function () {
+            var d = App.api.getDbSync();
+            var item = d.proposals.find(function (x) { return x.id === p.id; });
+            if (item) { item.status = "Approved"; item.signatureStatus = "Signed"; localStorage.setItem(App.config.storageKey, JSON.stringify(d)); }
+            close();
+            App.ui.toast("Proposal marked Approved.", "success");
+            render();
+          });
+        }
+        var convertBtn = document.getElementById("sc-convert");
+        if (convertBtn) {
+          convertBtn.addEventListener("click", function () {
+            convertToInvoice(p);
+            close();
+          });
+        }
+      }
+
+      function convertToInvoice(p) {
+        App.api.createInvoice({
+          clientId: p.clientId,
+          clientName: p.clientName,
+          issueDate: "2026-12-29",
+          dueDate: "2027-01-15",
+          status: "Draft",
+          taxRate: 0,
+          discount: 0,
+          notes: "Converted from proposal " + p.id + ": " + p.title,
+          items: [{ description: p.title, qty: 1, rate: p.value }]
+        }).then(function () {
+          App.ui.toast("Draft invoice created in Invoices.", "success");
+          setTimeout(function () { window.location.href = "invoices.html"; }, 450);
+        });
+      }
+
+      function render() {
+        var db = App.api.getDbSync();
+        document.getElementById("prop-body").innerHTML = db.proposals.map(function (p) {
+          return (
+            "<tr>" +
+              '<td><div class="table-primary-text">' + App.utils.escapeHtml(p.title) + '</div><div class="table-secondary-text">' + p.id + "</div></td>" +
+              "<td>" + App.utils.escapeHtml(p.clientName) + "</td>" +
+              '<td><span class="badge ' + badgeClass(p.status) + '">' + p.status + "</span></td>" +
+              '<td><span class="badge badge-neutral">' + App.utils.escapeHtml(p.signatureStatus) + "</span></td>" +
+              '<td class="text-right tabular-nums" style="font-weight:600;">' + App.utils.formatCurrency(p.value) + "</td>" +
+              '<td class="text-right">' +
+                '<button type="button" class="btn btn-ghost btn-sm" data-scope="' + p.id + '">View Scope</button> ' +
+                (p.status === "Approved" ? '<button type="button" class="btn btn-accent btn-sm" data-conv="' + p.id + '">Convert to Invoice</button>' : "") +
+              "</td>" +
+            "</tr>"
+          );
+        }).join("");
+
+        document.querySelectorAll("[data-scope]").forEach(function (b) {
+          b.addEventListener("click", function () {
+            var p = db.proposals.find(function (x) { return x.id === b.getAttribute("data-scope"); });
+            if (p) openScopeModal(p);
+          });
+        });
+        document.querySelectorAll("[data-conv]").forEach(function (b) {
+          b.addEventListener("click", function () {
+            var p = db.proposals.find(function (x) { return x.id === b.getAttribute("data-conv"); });
+            if (p) convertToInvoice(p);
+          });
+        });
+      }
+
+      document.getElementById("new-prop-btn").addEventListener("click", function () {
+        var d = App.api.getDbSync();
+        var client = d.clients[0];
+        d.proposals.unshift({
+          id: "PRP-" + Math.floor(400 + Math.random() * 500),
+          title: "Custom Content Sprint",
+          clientId: client.id,
+          clientName: client.name,
+          value: 6500,
+          status: "Draft",
+          signatureStatus: "Not Sent",
+          updatedDate: "2026-12-29",
+          scope: "Includes creative direction, asset production, and two revision rounds."
+        });
+        localStorage.setItem(App.config.storageKey, JSON.stringify(d));
+        App.ui.toast("Draft proposal created.", "success");
+        render();
+      });
+
+      document.querySelectorAll("[data-tpl]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          var name = b.getAttribute("data-tpl");
+          var d = App.api.getDbSync();
+          var client = d.clients[0];
+          d.proposals.unshift({
+            id: "PRP-" + Math.floor(400 + Math.random() * 500),
+            title: name,
+            clientId: client.id,
+            clientName: client.name,
+            value: 8000,
+            status: "Draft",
+            signatureStatus: "Not Sent",
+            updatedDate: "2026-12-29",
+            scope: "Created from reusable template: " + name + "."
+          });
+          localStorage.setItem(App.config.storageKey, JSON.stringify(d));
+          App.ui.toast("Created draft from template: " + name, "success");
+          render();
+        });
+      });
+
+      App.ui.renderShell({ activePage: "proposals", title: "Proposals", onRoleChange: render });
+      render();
+    })();
+  </script>
+</body>
+</html>

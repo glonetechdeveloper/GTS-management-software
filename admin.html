@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin &amp; RBAC | Glonetech Solutions</title>
+  <link rel="icon" type="image/png" href="assets/logow2.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/layout.css">
+  <link rel="stylesheet" href="css/components.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="sidebar-mount"></aside>
+    <div class="main-wrapper">
+      <header id="topbar-mount"></header>
+      <main class="page-content">
+        <div class="page-header">
+          <div class="page-title-group">
+            <h1 class="page-title">Admin, RBAC &amp; Audit Logs</h1>
+            <p class="page-subtitle">Provision internal accounts, reset or delete users, configure role permissions, and inspect live audit logs.</p>
+          </div>
+          <div class="page-actions">
+            <button type="button" id="prov-user-btn" class="btn btn-primary">Provision New User</button>
+          </div>
+        </div>
+
+        <div id="admin-notice-mount"></div>
+
+        <div class="tabs">
+          <button type="button" class="tab-btn active" data-tab="accounts">Accounts</button>
+          <button type="button" class="tab-btn" data-tab="matrix">Permission Matrix</button>
+          <button type="button" class="tab-btn" data-tab="audit">Audit Logs</button>
+        </div>
+
+        <div id="tab-accounts" class="card">
+          <div class="card-body-flush table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>User</th>
+                  <th>Email</th>
+                  <th>Role</th>
+                  <th>Status</th>
+                  <th class="text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="accounts-body"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div id="tab-matrix" class="card" style="display:none;">
+          <div class="card-header">
+            <div class="card-title-group">
+              <h2 class="card-title">Role Permission Matrix</h2>
+              <p class="card-subtitle">Changes save directly to your Supabase PostgreSQL database</p>
+            </div>
+          </div>
+          <div class="card-body-flush table-wrap">
+            <table class="data-table">
+              <thead><tr id="matrix-head"></tr></thead>
+              <tbody id="matrix-body"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div id="tab-audit" class="card" style="display:none;">
+          <div class="card-header">
+            <input type="text" id="audit-search" class="form-control" style="max-width:280px;height:34px;" placeholder="Filter audit logs">
+          </div>
+          <div class="card-body-flush table-wrap">
+            <table class="data-table">
+              <thead><tr><th>Timestamp</th><th>User</th><th>Module</th><th>Action</th><th>Detail</th></tr></thead>
+              <tbody id="audit-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <div id="modal-root"></div>
+
+  <script src="js/mock-data.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/layout.js"></script>
+  <script>
+    (function () {
+      var PERMS = [
+        "can_view_finance", "can_edit_finance", "can_manage_invoices",
+        "can_assign_tasks", "can_assign_to_admins", "can_approve_deliverables",
+        "can_edit_crm", "can_delete_leads", "can_manage_dam",
+        "can_create_users", "can_view_audit_logs"
+      ];
+      var ROLES = ["Super Admin", "Manager", "Team Member", "New Intake"];
+      var cachedLogs = [];
+
+      function showNotice(msg, variant) {
+        var mount = document.getElementById("admin-notice-mount");
+        if (!msg) {
+          mount.innerHTML = "";
+          return;
+        }
+        mount.innerHTML =
+          '<div class="alert alert-' + (variant || "info") + '">' +
+            '<div>' + msg + "</div>" +
+          "</div>";
+      }
+
+      function showCredentialsModal(title, email, password) {
+        var root = document.getElementById("modal-root");
+        var text = "Email: " + email + "\nTemporary Password: " + password;
+        root.innerHTML =
+          '<div class="modal-backdrop"><div class="modal-dialog">' +
+            '<div class="modal-header"><h2 class="modal-title">' + App.utils.escapeHtml(title) + '</h2><button type="button" class="icon-btn" id="cred-close">' + App.ui.icon("x") + "</button></div>" +
+            '<div class="modal-body stack-md">' +
+              '<p style="margin:0;color:var(--color-text-secondary);">Share these credentials securely. The user will be required to set a new password on their next sign in.</p>' +
+              '<div class="comparison-box">' +
+                '<div class="kpi-label">Email</div>' +
+                '<div class="table-primary-text" style="margin:4px 0 12px;">' + App.utils.escapeHtml(email) + "</div>" +
+                '<div class="kpi-label">Temporary Password</div>' +
+                '<div class="table-primary-text" style="margin-top:4px;font-size:16px;">' + App.utils.escapeHtml(password) + "</div>" +
+              "</div>" +
+            "</div>" +
+            '<div class="modal-footer">' +
+              '<button type="button" class="btn btn-secondary" id="cred-copy">Copy Credentials</button>' +
+              '<button type="button" class="btn btn-primary" id="cred-done">Done</button>' +
+            "</div>" +
+          "</div></div>";
+        function close() { root.innerHTML = ""; }
+        document.getElementById("cred-close").addEventListener("click", close);
+        document.getElementById("cred-done").addEventListener("click", close);
+        document.getElementById("cred-copy").addEventListener("click", function () {
+          if (navigator.clipboard) navigator.clipboard.writeText(text);
+          App.ui.toast("Credentials copied to clipboard.", "success");
+        });
+      }
+
+      function openProvisionModal() {
+        var root = document.getElementById("modal-root");
+        var tempPw = "Gts" + Math.floor(1000 + Math.random() * 8999) + "!";
+        root.innerHTML =
+          '<div class="modal-backdrop"><div class="modal-dialog">' +
+            '<div class="modal-header"><h2 class="modal-title">Provision New User</h2><button type="button" class="icon-btn" id="pv-close">' + App.ui.icon("x") + "</button></div>" +
+            '<form id="pv-form"><div class="modal-body">' +
+              '<div class="form-group"><label class="form-label">Full Name</label><input type="text" id="u-name" class="form-control" required></div>' +
+              '<div class="form-group"><label class="form-label">Work Email</label><input type="email" id="u-email" class="form-control" required></div>' +
+              '<div class="form-row">' +
+                '<div class="form-group"><label class="form-label">Role</label><select id="u-role" class="form-control"><option>Team Member</option><option>Manager</option><option>New Intake</option><option>Super Admin</option><option>Client</option></select></div>' +
+                '<div class="form-group"><label class="form-label">Temporary Password</label><input type="text" id="u-pass" class="form-control" value="' + tempPw + '" required></div>' +
+              "</div>" +
+              '<div class="form-group"><label class="form-label">Job Title (Optional)</label><input type="text" id="u-title" class="form-control" placeholder="e.g. Motion Designer"></div>' +
+              '<label class="checkbox-label"><input type="checkbox" id="u-reset" checked> Force password reset on first login</label>' +
+            '</div><div class="modal-footer"><button type="button" class="btn btn-secondary" id="pv-cancel">Cancel</button><button type="submit" class="btn btn-primary">Create Account</button></div></form>' +
+          "</div></div>";
+        function close() { root.innerHTML = ""; }
+        document.getElementById("pv-close").addEventListener("click", close);
+        document.getElementById("pv-cancel").addEventListener("click", close);
+        document.getElementById("pv-form").addEventListener("submit", function (e) {
+          e.preventDefault();
+          var email = document.getElementById("u-email").value.trim();
+          var password = document.getElementById("u-pass").value;
+          App.api.provisionUser({
+            name: document.getElementById("u-name").value.trim(),
+            email: email,
+            role: document.getElementById("u-role").value,
+            title: document.getElementById("u-title").value.trim(),
+            password: password,
+            forceReset: document.getElementById("u-reset").checked
+          }).then(function (res) {
+            if (!res.ok) {
+              App.ui.toast(res.error || "Could not create account.", "danger");
+              return;
+            }
+            close();
+            App.ui.toast("Account provisioned.", "success");
+            showCredentialsModal("Account Created", email, password);
+            render();
+          });
+        });
+      }
+
+      function renderAuditRows() {
+        var q = document.getElementById("audit-search").value.toLowerCase();
+        var logs = cachedLogs.filter(function (l) {
+          return !q || (l.action + " " + l.detail + " " + l.user + " " + l.module).toLowerCase().indexOf(q) !== -1;
+        });
+        document.getElementById("audit-body").innerHTML = logs.length
+          ? logs.map(function (l) {
+              return (
+                "<tr>" +
+                  '<td class="tabular-nums">' + App.utils.escapeHtml(l.timestamp) + "</td>" +
+                  "<td>" + App.utils.escapeHtml(l.user) + "</td>" +
+                  '<td><span class="badge badge-neutral">' + App.utils.escapeHtml(l.module) + "</span></td>" +
+                  '<td class="table-primary-text">' + App.utils.escapeHtml(l.action) + "</td>" +
+                  "<td>" + App.utils.escapeHtml(l.detail) + "</td>" +
+                "</tr>"
+              );
+            }).join("")
+          : '<tr><td colspan="5" class="empty-state">No audit logs found.</td></tr>';
+      }
+
+      function render() {
+        var session = App.api.getSessionUser();
+        showNotice("");
+
+        Promise.all([
+          App.api.getAdminUsers(),
+          App.api.getRolePermissionsMatrix(),
+          App.api.getAuditLogs()
+        ]).then(function (results) {
+          var users = results[0];
+          var matrix = results[1];
+          cachedLogs = results[2];
+
+          document.getElementById("accounts-body").innerHTML = users.map(function (u) {
+            var isSelf = String(u.email).toLowerCase() === String(session.email).toLowerCase();
+            return (
+              "<tr>" +
+                '<td><div class="table-primary-text">' + App.utils.escapeHtml(u.name) + '</div><div class="table-secondary-text">' + App.utils.escapeHtml(u.title || "") + "</div></td>" +
+                "<td>" + App.utils.escapeHtml(u.email) + "</td>" +
+                '<td><span class="badge badge-brand">' + App.utils.escapeHtml(u.role) + "</span></td>" +
+                '<td><span class="badge ' + (u.status === "Active" ? "badge-success" : "badge-warning") + '">' + App.utils.escapeHtml(u.status) + "</span></td>" +
+                '<td class="text-right">' +
+                  '<button type="button" class="btn btn-secondary btn-sm" data-reset-id="' + u.id + '" data-reset-email="' + App.utils.escapeHtml(u.email) + '">Reset Password</button> ' +
+                  (isSelf
+                    ? '<span class="table-secondary-text" style="margin-left:6px;">Current</span>'
+                    : '<button type="button" class="btn btn-danger-outline btn-sm" data-del-id="' + u.id + '" data-del-email="' + App.utils.escapeHtml(u.email) + '">Delete</button>') +
+                "</td>" +
+              "</tr>"
+            );
+          }).join("");
+
+          document.querySelectorAll("[data-reset-id]").forEach(function (btn) {
+            btn.addEventListener("click", function () {
+              var id = btn.getAttribute("data-reset-id");
+              var email = btn.getAttribute("data-reset-email");
+              App.ui.confirm({
+                title: "Reset Account Password",
+                message: "Generate a new temporary password for " + email + " and require a password change on next sign in?",
+                confirmLabel: "Reset Account"
+              }).then(function (ok) {
+                if (!ok) return;
+                App.api.resetUserAccount(id).then(function (res) {
+                  if (!res.ok) {
+                    App.ui.toast(res.error || "Could not reset account.", "danger");
+                    return;
+                  }
+                  showCredentialsModal("Account Password Reset", email, res.temporaryPassword);
+                  render();
+                });
+              });
+            });
+          });
+
+          document.querySelectorAll("[data-del-id]").forEach(function (btn) {
+            btn.addEventListener("click", function () {
+              var id = btn.getAttribute("data-del-id");
+              var email = btn.getAttribute("data-del-email");
+              App.ui.confirm({
+                title: "Delete Account",
+                message: "Permanently delete " + email + " from the database? This cannot be undone.",
+                confirmLabel: "Delete Account",
+                danger: true
+              }).then(function (ok) {
+                if (!ok) return;
+                App.api.deleteUser(id).then(function (res) {
+                  if (!res.ok) {
+                    App.ui.toast(res.error || "Could not delete account.", "danger");
+                    return;
+                  }
+                  App.ui.toast("Account deleted.", "success");
+                  render();
+                });
+              });
+            });
+          });
+
+          document.getElementById("matrix-head").innerHTML = "<th>Permission</th>" + ROLES.map(function (r) {
+            return '<th style="text-align:center;">' + r + "</th>";
+          }).join("");
+          document.getElementById("matrix-body").innerHTML = PERMS.map(function (perm) {
+            return '<tr><td class="table-primary-text">' + perm + "</td>" + ROLES.map(function (r) {
+              var checked = Boolean(matrix[r] && matrix[r][perm]);
+              return '<td style="text-align:center;"><input type="checkbox" class="switch-input" data-role="' + r + '" data-perm="' + perm + '"' + (checked ? " checked" : "") + "></td>";
+            }).join("") + "</tr>";
+          }).join("");
+          document.querySelectorAll("[data-perm]").forEach(function (sw) {
+            sw.addEventListener("change", function () {
+              var role = sw.getAttribute("data-role");
+              var perm = sw.getAttribute("data-perm");
+              App.api.updateRolePermission(role, perm, sw.checked).then(function () {
+                App.ui.toast("Permission saved to database.", "success");
+                App.ui.renderShell({ activePage: "admin", title: "Admin & RBAC", onRoleChange: render });
+                App.api.getAuditLogs().then(function (logs) { cachedLogs = logs; renderAuditRows(); });
+              }).catch(function (err) {
+                sw.checked = !sw.checked;
+                App.ui.toast(err.message || "Permission update failed.", "danger");
+              });
+            });
+          });
+
+          renderAuditRows();
+        }).catch(function (err) {
+          showNotice(
+            "<strong>Super Admin access required:</strong> " + App.utils.escapeHtml(err.message || "Please sign in as Super Admin.") +
+            ' <a href="index.html" style="font-weight:700;text-decoration:underline;">Sign in</a>',
+            "warning"
+          );
+        });
+      }
+
+      document.querySelectorAll("[data-tab]").forEach(function (t) {
+        t.addEventListener("click", function () {
+          var id = t.getAttribute("data-tab");
+          document.querySelectorAll("[data-tab]").forEach(function (x) { x.classList.toggle("active", x === t); });
+          ["accounts", "matrix", "audit"].forEach(function (p) {
+            document.getElementById("tab-" + p).style.display = p === id ? "" : "none";
+          });
+        });
+      });
+      document.getElementById("audit-search").addEventListener("input", renderAuditRows);
+      document.getElementById("prov-user-btn").addEventListener("click", openProvisionModal);
+
+      App.ui.renderShell({ activePage: "admin", title: "Admin & RBAC", onRoleChange: render });
+      render();
+    })();
+  </script>
+</body>
+</html>
