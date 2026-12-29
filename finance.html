@@ -159,7 +159,18 @@
             responsive: true,
             maintainAspectRatio: false,
             animation: { duration: 150 },
-            plugins: { legend: { display: false } },
+            plugins: {
+              legend: { display: false },
+              tooltip: {
+                backgroundColor: "#111315",
+                padding: 10,
+                callbacks: {
+                  label: function (ctx) {
+                    return "Inflow: " + App.utils.formatCurrency(ctx.parsed.y);
+                  }
+                }
+              }
+            },
             scales: {
               x: { grid: { display: false }, ticks: { color: App.utils.getCssVar("--chart-tick") } },
               y: { beginAtZero: true, grid: { color: App.utils.getCssVar("--chart-grid") }, border: { display: false }, ticks: { color: App.utils.getCssVar("--chart-tick"), callback: function (v) { return App.utils.formatCurrencyShort(v); } } }

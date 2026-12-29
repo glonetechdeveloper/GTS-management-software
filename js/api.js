@@ -815,9 +815,208 @@
       return resolve({ ok: true });
     },
 
-    /* Proposals, Assets, Team, Audit */
-    getProposals: function () { return resolve(loadDb().proposals); },
-    getAssets: function () { return resolve(loadDb().assets); },
+    /* Proposals & Contracts (uses live Django PostgreSQL API when useBackendAuth is true) */
+    getProposalsData: function () {
+      if (App.config.useBackendAuth) {
+        return authFetch("/proposals/", { method: "GET" }).then(function (out) {
+          if (!out.ok || !out.data.ok) {
+            throw new Error((out.data && (out.data.error || out.data.detail)) || "Access denied to Proposals & Contracts.");
+          }
+          var db = loadDb();
+          db.proposals = out.data.documents;
+          saveDb(db);
+          return out.data;
+        });
+      }
+      var d = loadDb();
+      return resolve({ documents: d.proposals, defaultClauses: [], contractTypes: [], letterhead: null });
+    },
+
+    getProposals: function () {
+      return App.api.getProposalsData().then(function (d) { return d.documents; });
+    },
+
+    createProposal: function (payload) {
+      if (App.config.useBackendAuth) {
+        return authFetch("/proposals/", { method: "POST", body: JSON.stringify(payload) }).then(function (out) {
+          if (!out.ok || !out.data.ok) {
+            throw new Error((out.data && (out.data.error || out.data.detail)) || "Could not create document.");
+          }
+          return out.data.document;
+        });
+      }
+      return resolve(payload);
+    },
+
+    updateProposal: function (code, updates) {
+      if (App.config.useBackendAuth) {
+        return authFetch("/proposals/" + encodeURIComponent(code) + "/", { method: "PATCH", body: JSON.stringify(updates) }).then(function (out) {
+          if (!out.ok || !out.data.ok) {
+            throw new Error((out.data && (out.data.error || out.data.detail)) || "Could not update document.");
+          }
+          return out.data.document;
+        });
+      }
+      return resolve(updates);
+    },
+
+    deleteProposal: function (code) {
+      if (App.config.useBackendAuth) {
+        return authFetch("/proposals/" + encodeURIComponent(code) + "/", { method: "DELETE" }).then(function (out) {
+          if (!out.ok || !out.data.ok) {
+            throw new Error((out.data && (out.data.error || out.data.detail)) || "Could not delete document.");
+          }
+          return { ok: true };
+        });
+      }
+      return resolve({ ok: true });
+    },
+
+    downloadProposalDocx: function (code) {
+      var token = localStorage.getItem(App.config.accessTokenKey) || "";
+      return fetch(App.config.apiBaseUrl + "/proposals/" + encodeURIComponent(code) + "/export-docx/", {
+        method: "GET",
+        headers: token ? { "Authorization": "Bearer " + token } : {}
+      }).then(function (res) {
+        if (!res.ok) throw new Error("Failed to generate Word document (HTTP " + res.status + ").");
+        return res.blob();
+      }).then(function (blob) {
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement("a");
+        a.href = url;
+        a.download = "Glonetech_" + code + ".docx";
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+      });
+    },
+
+    uploadLetterhead: function (file, topMarginInches, bottomMarginInches) {
+      var token = localStorage.getItem(App.config.accessTokenKey) || "";
+      var fd = new FormData();
+      fd.append("file", file);
+      fd.append("topMarginInches", String(topMarginInches || 1.65));
+      fd.append("bottomMarginInches", String(bottomMarginInches || 1.05));
+      return fetch(App.config.apiBaseUrl + "/proposals/letterhead/", {
+        method: "POST",
+        headers: token ? { "Authorization": "Bearer " + token } : {},
+        body: fd
+      }).then(function (res) {
+        return res.json().then(function (data) {
+          if (!res.ok || !data.ok) throw new Error(data.error || "Letterhead upload failed.");
+          return data.letterhead;
+        });
+      });
+    },
+
+    /* Digital Asset Library (live Django PostgreSQL API) */
+    getAssets: function () {
+      if (App.config.useBackendAuth) {
+        return authFetch("/assets/", { method: "GET" }).then(function (out) {
+          if (!out.ok || !out.data.ok) throw new Error((out.data && (out.data.error || out.data.detail)) || "Access denied to Asset Library.");
+          var db = loadDb();
+          db.assets = out.data.assets;
+          saveDb(db);
+          return out.data.assets;
+        });
+      }
+      return resolve(loadDb().assets);
+    },
+
+    createAsset: function (payload) {
+      if (App.config.useBackendAuth) {
+        return authFetch("/assets/", { method: "POST", body: JSON.stringify(payload) }).then(function (out) {
+          if (!out.ok || !out.data.ok) throw new Error((out.data && (out.data.error || out.data.detail)) || "Could not create asset.");
+          return out.data.asset;
+        });
+      }
+      return resolve(payload);
+    },
+
+    updateAsset: function (code, updates) {
+      if (App.config.useBackendAuth) {
+        return authFetch("/assets/" + encodeURIComponent(code) + "/", { method: "PATCH", body: JSON.stringify(updates) }).then(function (out) {
+          if (!out.ok || !out.data.ok) throw new Error((out.data && (out.data.error || out.data.detail)) || "Could not update asset.");
+          return out.data.asset;
+        });
+      }
+      return resolve(updates);
+    },
+
+    deleteAsset: function (code) {
+      if (App.config.useBackendAuth) {
+        return authFetch("/assets/" + encodeURIComponent(code) + "/", { method: "DELETE" }).then(function (out) {
+          if (!out.ok || !out.data.ok) throw new Error((out.data && (out.data.error || out.data.detail)) || "Could not delete asset.");
+          return { ok: true };
+        });
+      }
+      return resolve({ ok: true });
+    },
+
+    /* Storyboards (live Django PostgreSQL API) */
+    getStoryboards: function () {
+      if (App.config.useBackendAuth) {
+        return authFetch("/storyboards/", { method: "GET" }).then(function (out) {
+          if (!out.ok || !out.data.ok) throw new Error((out.data && (out.data.error || out.data.detail)) || "Could not load storyboards.");
+          return out.data.storyboards;
+        });
+      }
+      return resolve([]);
+    },
+
+    getStoryboard: function (code) {
+      return authFetch("/storyboards/" + encodeURIComponent(code) + "/", { method: "GET" }).then(function (out) {
+        if (!out.ok || !out.data.ok) throw new Error((out.data && (out.data.error || out.data.detail)) || "Storyboard not found.");
+        return out.data.storyboard;
+      });
+    },
+
+    createStoryboard: function (payload) {
+      return authFetch("/storyboards/", { method: "POST", body: JSON.stringify(payload) }).then(function (out) {
+        if (!out.ok || !out.data.ok) throw new Error((out.data && (out.data.error || out.data.detail)) || "Could not create storyboard.");
+        return out.data.storyboard;
+      });
+    },
+
+    updateStoryboard: function (code, updates) {
+      return authFetch("/storyboards/" + encodeURIComponent(code) + "/", { method: "PATCH", body: JSON.stringify(updates) }).then(function (out) {
+        if (!out.ok || !out.data.ok) throw new Error((out.data && (out.data.error || out.data.detail)) || "Could not update storyboard.");
+        return out.data.storyboard;
+      });
+    },
+
+    deleteStoryboard: function (code) {
+      return authFetch("/storyboards/" + encodeURIComponent(code) + "/", { method: "DELETE" }).then(function (out) {
+        if (!out.ok || !out.data.ok) throw new Error((out.data && (out.data.error || out.data.detail)) || "Could not delete storyboard.");
+        return { ok: true };
+      });
+    },
+
+    createStoryboardFrame: function (code, payload) {
+      return authFetch("/storyboards/" + encodeURIComponent(code) + "/frames/", { method: "POST", body: JSON.stringify(payload) }).then(function (out) {
+        if (!out.ok || !out.data.ok) throw new Error((out.data && (out.data.error || out.data.detail)) || "Could not add frame.");
+        return out.data.frame;
+      });
+    },
+
+    updateStoryboardFrame: function (code, frameId, updates) {
+      return authFetch("/storyboards/" + encodeURIComponent(code) + "/frames/" + encodeURIComponent(frameId) + "/", { method: "PATCH", body: JSON.stringify(updates) }).then(function (out) {
+        if (!out.ok || !out.data.ok) throw new Error((out.data && (out.data.error || out.data.detail)) || "Could not update frame.");
+        return out.data.frame;
+      });
+    },
+
+    deleteStoryboardFrame: function (code, frameId) {
+      return authFetch("/storyboards/" + encodeURIComponent(code) + "/frames/" + encodeURIComponent(frameId) + "/", { method: "DELETE" }).then(function (out) {
+        if (!out.ok || !out.data.ok) throw new Error((out.data && (out.data.error || out.data.detail)) || "Could not delete frame.");
+        return { ok: true };
+      });
+    },
+
+    reorderStoryboardFrames: function (code, frameIds) {
+      return authFetch("/storyboards/" + encodeURIComponent(code) + "/reorder/", { method: "POST", body: JSON.stringify({ frameIds: frameIds }) });
+    },
     getUsers: function () { return resolve(loadDb().users); },
     getAuditLogs: function () {
       if (App.config.useBackendAuth) {

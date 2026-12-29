@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Storyboards | Glonetech Solutions</title>
+  <link rel="icon" type="image/png" href="assets/logow2.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/layout.css">
+  <link rel="stylesheet" href="css/components.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="sidebar-mount"></aside>
+    <div class="main-wrapper">
+      <header id="topbar-mount"></header>
+      <main class="page-content">
+        <div class="page-header">
+          <div class="page-title-group">
+            <h1 class="page-title">Storyboards</h1>
+            <p class="page-subtitle">Select a project storyboard to open its cutout-paper scene workspace, camera notes, and 3-track audio breakdown.</p>
+          </div>
+          <div class="page-actions">
+            <div class="popover-wrap">
+              <button type="button" id="sb-filter-btn" class="btn btn-secondary">
+                <span id="sb-filter-label">Filter</span>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:15px;height:15px;"><polyline points="6 9 12 15 18 9"/></svg>
+              </button>
+              <div id="sb-filter-popover" class="popover-panel" style="width:240px;padding:14px;">
+                <div class="form-group" style="margin-bottom:10px;">
+                  <label class="form-label">Status</label>
+                  <select id="sbf-status" class="form-control">
+                    <option value="">All Statuses</option>
+                    <option>Draft</option>
+                    <option>In Review</option>
+                    <option>Approved</option>
+                  </select>
+                </div>
+                <div class="form-group" style="margin-bottom:12px;">
+                  <label class="form-label">Aspect Ratio</label>
+                  <select id="sbf-ratio" class="form-control">
+                    <option value="">All Ratios / Sizes</option>
+                    <option>9:16 Vertical</option>
+                    <option>16:9 Landscape</option>
+                    <option>1:1 Square</option>
+                    <option>4:5 Social</option>
+                    <option>A4 Print</option>
+                    <option>A3 Poster</option>
+                    <option>Custom / Flexible</option>
+                  </select>
+                </div>
+                <div style="display:flex;gap:8px;justify-content:flex-end;">
+                  <button type="button" id="sbf-clear" class="btn btn-ghost btn-sm">Clear</button>
+                  <button type="button" id="sbf-apply" class="btn btn-primary btn-sm">Apply</button>
+                </div>
+              </div>
+            </div>
+            <button type="button" id="new-sb-btn" class="btn btn-primary">New Storyboard</button>
+          </div>
+        </div>
+
+        <div id="sb-list-mount" class="sb-board-grid"></div>
+      </main>
+    </div>
+  </div>
+
+  <div id="modal-root"></div>
+
+  <script src="js/mock-data.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/layout.js"></script>
+  <script>
+    (function () {
+      var boards = [];
+      var clients = [];
+      var filters = { status: "", ratio: "" };
+
+      function statusBadge(s) {
+        return { Approved: "badge-success", "In Review": "badge-warning", Draft: "badge-neutral" }[s] || "badge-neutral";
+      }
+
+      function openCreateModal() {
+        var root = document.getElementById("modal-root");
+        var clientList = '<datalist id="sb-clients-list">' + clients.map(function (c) {
+          return '<option value="' + App.utils.escapeHtml(c.name) + '">';
+        }).join("") + "</datalist>";
+
+        root.innerHTML =
+          '<div class="modal-backdrop"><div class="modal-dialog">' +
+            '<div class="modal-header"><h2 class="modal-title">Create New Storyboard</h2><button type="button" class="icon-btn" id="sb-close">' + App.ui.icon("x") + "</button></div>" +
+            '<form id="sb-form"><div class="modal-body">' +
+              clientList +
+              '<div class="form-group"><label class="form-label">Project / Campaign Title</label><input type="text" id="sb-title" class="form-control" placeholder="e.g. Northside Studio Launch Reel" required></div>' +
+              '<div class="form-row">' +
+                '<div class="form-group"><label class="form-label">Client / Brand</label><input type="text" id="sb-client" list="sb-clients-list" class="form-control" required></div>' +
+                '<div class="form-group"><label class="form-label">Deliverable Type</label><select id="sb-type" class="form-control">' +
+                  '<optgroup label="Video & Motion"><option>Organic Reel</option><option>Paid Ad</option><option>Explainer Video</option><option>Product Demo</option><option>Brand Film</option></optgroup>' +
+                  '<optgroup label="Design & Brand"><option>Graphic Design</option><option>Logo Design</option><option>Brand Identity</option><option>Social Carousel</option><option>Poster / Flyer</option><option>Packaging Design</option><option>Web / UI Design</option><option>Presentation Deck</option></optgroup>' +
+                "</select></div>" +
+              "</div>" +
+              '<div class="form-row">' +
+                '<div class="form-group"><label class="form-label">Aspect Ratio / Size</label><select id="sb-ratio" class="form-control"><option>9:16 Vertical</option><option>16:9 Landscape</option><option>1:1 Square</option><option>4:5 Social</option><option>A4 Print</option><option>A3 Poster</option><option>Custom / Flexible</option></select></div>' +
+                '<div class="form-group"><label class="form-label">Runtime / Scope (Optional)</label><input type="text" id="sb-runtime" class="form-control" value="30s" placeholder="e.g. 30s, 5 slides, or 3 concepts"></div>' +
+              "</div>" +
+              '<div class="form-group"><label class="form-label">Creative Objective</label><textarea id="sb-obj" class="form-control" rows="2" placeholder="Core message or hook goal"></textarea></div>' +
+              '<div class="form-group"><label class="form-label">Target CTA</label><input type="text" id="sb-cta" class="form-control" placeholder="e.g. Book a strategy call"></div>' +
+            '</div><div class="modal-footer"><button type="button" class="btn btn-secondary" id="sb-cancel">Cancel</button><button type="submit" class="btn btn-primary">Create &amp; Open</button></div></form>' +
+          "</div></div>";
+
+        function close() { root.innerHTML = ""; }
+        document.getElementById("sb-close").addEventListener("click", close);
+        document.getElementById("sb-cancel").addEventListener("click", close);
+        document.getElementById("sb-form").addEventListener("submit", function (e) {
+          e.preventDefault();
+          var cname = document.getElementById("sb-client").value.trim();
+          var match = clients.find(function (c) { return c.name.toLowerCase() === cname.toLowerCase(); });
+          App.api.createStoryboard({
+            title: document.getElementById("sb-title").value.trim(),
+            clientId: match ? match.id : "",
+            clientName: cname,
+            deliverableType: document.getElementById("sb-type").value,
+            aspectRatio: document.getElementById("sb-ratio").value,
+            totalRuntime: document.getElementById("sb-runtime").value.trim(),
+            creativeObjective: document.getElementById("sb-obj").value.trim(),
+            targetCta: document.getElementById("sb-cta").value.trim()
+          }).then(function (created) {
+            close();
+            window.location.href = "storyboard-editor.html?id=" + encodeURIComponent(created.id);
+          }).catch(function (err) {
+            App.ui.toast(err.message || "Could not create storyboard.", "danger");
+          });
+        });
+      }
+
+      function render() {
+        var cnt = (filters.status ? 1 : 0) + (filters.ratio ? 1 : 0);
+        document.getElementById("sb-filter-label").textContent = cnt ? "Filter (" + cnt + ")" : "Filter";
+
+        var list = boards.filter(function (b) {
+          if (filters.status && b.status !== filters.status) return false;
+          if (filters.ratio && b.aspectRatio !== filters.ratio) return false;
+          return true;
+        });
+
+        document.getElementById("sb-list-mount").innerHTML = list.length ? list.map(function (b) {
+          return (
+            '<article class="sb-paper-card" style="cursor:pointer;" data-open-sb="' + b.id + '">' +
+              '<span class="sb-paper-tape"></span>' +
+              '<div class="kpi-top" style="margin-top:6px;">' +
+                '<span class="sb-scene-tab">' + App.utils.escapeHtml(b.id) + "</span>" +
+                '<span class="badge ' + statusBadge(b.status) + '">' + App.utils.escapeHtml(b.status) + "</span>" +
+              "</div>" +
+              '<div>' +
+                '<h2 style="margin:4px 0 2px;font-size:16px;font-weight:700;color:var(--color-text);">' + App.utils.escapeHtml(b.title) + "</h2>" +
+                '<div class="table-secondary-text">' + App.utils.escapeHtml(b.clientName) + "</div>" +
+              "</div>" +
+              '<div style="display:flex;gap:6px;flex-wrap:wrap;">' +
+                '<span class="badge badge-neutral">' + App.utils.escapeHtml(b.aspectRatio) + "</span>" +
+                '<span class="badge badge-neutral">' + App.utils.escapeHtml(b.totalRuntime) + "</span>" +
+                '<span class="badge badge-brand">' + b.frameCount + (b.frameCount === 1 ? " scene" : " scenes") + "</span>" +
+              "</div>" +
+              '<div class="sb-track-line" style="margin-top:4px;"><strong>Objective</strong>' + App.utils.escapeHtml(b.creativeObjective || "Open to plan scenes, visuals, and audio.") + "</div>" +
+              '<div style="display:flex;justify-content:space-between;align-items:center;margin-top:auto;padding-top:8px;border-top:1px dashed var(--color-border-strong);">' +
+                '<span class="table-secondary-text tabular-nums">' + App.utils.escapeHtml(b.version) + " &middot; " + App.utils.formatDate(b.updatedDate) + "</span>" +
+                '<button type="button" class="btn btn-primary btn-sm" data-open-sb="' + b.id + '">Open Board</button>' +
+              "</div>" +
+            "</article>"
+          );
+        }).join("") : '<div class="card" style="grid-column:1/-1;"><div class="empty-state">No storyboards match this filter.</div></div>';
+
+        document.querySelectorAll("[data-open-sb]").forEach(function (el) {
+          el.addEventListener("click", function (e) {
+            e.stopPropagation();
+            window.location.href = "storyboard-editor.html?id=" + encodeURIComponent(el.getAttribute("data-open-sb"));
+          });
+        });
+      }
+
+      function loadAndRender() {
+        Promise.all([
+          App.api.getStoryboards(),
+          App.api.getCrmData().catch(function () { return { clients: App.api.getDbSync().clients || [] }; })
+        ]).then(function (res) {
+          boards = res[0] || [];
+          clients = res[1].clients || [];
+          render();
+        }).catch(function (err) {
+          App.ui.toast(err.message || "Could not load storyboards.", "danger");
+        });
+      }
+
+      var fBtn = document.getElementById("sb-filter-btn");
+      var fPop = document.getElementById("sb-filter-popover");
+      fBtn.addEventListener("click", function (e) { e.stopPropagation(); fPop.classList.toggle("open"); });
+      document.addEventListener("click", function (e) { if (!fPop.contains(e.target) && !fBtn.contains(e.target)) fPop.classList.remove("open"); });
+      document.getElementById("sbf-apply").addEventListener("click", function () {
+        filters.status = document.getElementById("sbf-status").value;
+        filters.ratio = document.getElementById("sbf-ratio").value;
+        fPop.classList.remove("open");
+        render();
+      });
+      document.getElementById("sbf-clear").addEventListener("click", function () {
+        filters = { status: "", ratio: "" };
+        document.getElementById("sbf-status").value = "";
+        document.getElementById("sbf-ratio").value = "";
+        fPop.classList.remove("open");
+        render();
+      });
+      document.getElementById("new-sb-btn").addEventListener("click", openCreateModal);
+
+      App.ui.renderShell({ activePage: "storyboards", title: "Storyboards", onRoleChange: loadAndRender });
+      loadAndRender();
+    })();
+  </script>
+</body>
+</html>

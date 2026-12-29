@@ -1268,6 +1268,278 @@ textarea.form-control {
   }
 }
 
+/* Multi-Page Exact A4 Letterhead Sheets (Preview & PDF Print) */
+.a4-preview-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 24px;
+  padding: 20px 12px;
+  background-color: #E2E5EA;
+}
+
+.a4-sheet {
+  width: 210mm;
+  height: 297mm;
+  flex-shrink: 0;
+  background-color: #FFFFFF;
+  background-size: 100% 100%;
+  background-position: top left;
+  background-repeat: no-repeat;
+  color: #111315;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.16);
+  position: relative;
+  overflow: hidden;
+  box-sizing: border-box;
+  line-height: 1.4;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+/* Page 1: Glonetech Header (49.3mm) + Footer (31.2mm) -> generous safe margins */
+.a4-sheet-first {
+  background-image: url("../assets/letterhead-page1.png");
+  padding: 58mm 20mm 40mm 20mm;
+}
+
+/* Page 2+: Footer only (31.2mm) -> clean top, safe bottom */
+.a4-sheet-next {
+  background-image: url("../assets/letterhead-page2.png");
+  padding: 22mm 20mm 40mm 20mm;
+}
+
+.a4-sheet-badge {
+  position: absolute;
+  top: 8px;
+  right: 10px;
+  font-family: var(--font-sans);
+  font-size: 10px;
+  font-weight: 600;
+  color: #4B5563;
+  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid #D1D5DB;
+  border-radius: 3px;
+  padding: 2px 7px;
+  z-index: 2;
+}
+
+.a4-sheet-content {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+.doc-block {
+  margin-bottom: 10px;
+  break-inside: avoid;
+}
+
+/* Print all A4 sheets as distinct full pages without clipping */
+@page {
+  size: A4 portrait;
+  margin: 0;
+}
+
+@media print {
+  html,
+  body {
+    width: 210mm !important;
+    height: auto !important;
+    overflow: visible !important;
+    background: #FFFFFF !important;
+  }
+
+  .app-shell {
+    display: none !important;
+  }
+
+  #modal-root,
+  .modal-backdrop,
+  .modal-dialog,
+  .modal-body.print-area {
+    position: static !important;
+    display: block !important;
+    width: auto !important;
+    max-width: none !important;
+    height: auto !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    overflow: visible !important;
+    background: transparent !important;
+  }
+
+  .a4-preview-stack {
+    display: block !important;
+    padding: 0 !important;
+    gap: 0 !important;
+    background: #FFFFFF !important;
+  }
+
+  .a4-sheet {
+    box-shadow: none !important;
+    margin: 0 !important;
+    page-break-after: always;
+    break-after: page;
+  }
+
+  .a4-sheet:last-child {
+    page-break-after: auto;
+    break-after: auto;
+  }
+
+  .a4-sheet-badge {
+    display: none !important;
+  }
+}
+
+.clause-item-card {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: 12px;
+  background-color: var(--color-surface-subtle);
+}
+
+.clause-item-card.clause-disabled {
+  opacity: 0.6;
+}
+
+/* Creative Cutout-Paper Storyboard Workspace */
+.sb-board-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 24px;
+  padding-top: 10px;
+}
+
+.sb-paper-card {
+  position: relative;
+  background-color: var(--color-surface);
+  border: 2px solid var(--color-border-strong);
+  border-radius: 3px;
+  padding: 14px;
+  box-shadow: 4px 5px 0 rgba(17, 19, 21, 0.08);
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 180ms ease, border-color 150ms ease;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+[data-theme="dark"] .sb-paper-card {
+  box-shadow: 4px 5px 0 rgba(0, 0, 0, 0.45);
+}
+
+.sb-paper-card:hover {
+  transform: translateY(-3px) rotate(-0.35deg);
+  border-color: var(--color-brand);
+  box-shadow: 6px 8px 0 rgba(13, 92, 110, 0.16);
+}
+
+.sb-paper-card.dragging {
+  opacity: 0.55;
+  transform: scale(0.98) rotate(1deg);
+}
+
+.sb-paper-tape {
+  position: absolute;
+  top: -10px;
+  left: 50%;
+  transform: translateX(-50%) rotate(-1.5deg);
+  width: 68px;
+  height: 18px;
+  background-color: rgba(13, 92, 110, 0.18);
+  border: 1px dashed rgba(13, 92, 110, 0.4);
+  pointer-events: none;
+}
+
+.sb-frame-canvas {
+  position: relative;
+  width: 100%;
+  background-color: var(--color-surface-subtle);
+  border: 1px dashed var(--color-border-strong);
+  border-radius: 3px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  text-align: center;
+}
+
+.sb-ratio-9-16 { aspect-ratio: 9 / 12; }
+.sb-ratio-16-9 { aspect-ratio: 16 / 9; }
+.sb-ratio-1-1 { aspect-ratio: 1 / 1; }
+.sb-ratio-4-5 { aspect-ratio: 4 / 5; }
+
+.sb-frame-canvas img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.sb-safe-zone {
+  position: absolute;
+  inset: 8% 14% 18% 8%;
+  border: 1px dashed rgba(235, 160, 40, 0.75);
+  pointer-events: none;
+}
+
+.sb-safe-zone::after {
+  content: "SAFE ZONE";
+  position: absolute;
+  top: 2px;
+  left: 4px;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: rgba(180, 110, 0, 0.85);
+}
+
+.sb-arrow-chip {
+  position: absolute;
+  bottom: 8px;
+  left: 8px;
+  background-color: rgba(17, 19, 21, 0.78);
+  color: #FFFFFF;
+  font-size: 10px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 3px;
+  z-index: 2;
+}
+
+.sb-scene-tab {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  padding: 2px 8px;
+  background-color: var(--color-brand-soft);
+  color: var(--color-brand);
+  border: 1px solid var(--color-brand-border);
+  border-radius: 3px;
+}
+
+.sb-track-line {
+  font-size: 12px;
+  color: var(--color-text-secondary);
+  border-left: 2px solid var(--color-border-strong);
+  padding-left: 8px;
+  line-height: 1.35;
+}
+
+.sb-track-line strong {
+  color: var(--color-text);
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  display: block;
+}
+
 /* Asset Grid */
 .asset-grid {
   display: grid;

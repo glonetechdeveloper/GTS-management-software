@@ -15,4 +15,7 @@ urlpatterns = [
     path("api/invoices/", include("invoices.urls")),
     path("api/crm/", include("crm.urls")),
     path("api/projects/", include("projects.urls")),
+    path("api/proposals/", include("proposals.urls")),
+    path("api/assets/", include("dam.urls")),
+    path("api/storyboards/", include("storyboards.urls")),
 ]

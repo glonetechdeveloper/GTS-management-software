@@ -42,6 +42,9 @@ INSTALLED_APPS = [
     "invoices",
     "crm",
     "projects",
+    "proposals",
+    "dam",
+    "storyboards",
 ]
 
 MIDDLEWARE = [

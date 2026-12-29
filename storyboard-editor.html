@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Storyboard Editor | Glonetech Solutions</title>
+  <link rel="icon" type="image/png" href="assets/logow2.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/layout.css">
+  <link rel="stylesheet" href="css/components.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="sidebar-mount"></aside>
+    <div class="main-wrapper">
+      <header id="topbar-mount"></header>
+      <main class="page-content">
+        <div class="page-header">
+          <div class="page-title-group">
+            <h1 class="page-title" id="sb-heading">Loading storyboard...</h1>
+            <p class="page-subtitle" id="sb-subheading"></p>
+          </div>
+          <div class="page-actions no-print">
+            <a href="storyboards.html" class="btn btn-secondary">Back to Storyboards</a>
+            <button type="button" id="edit-meta-btn" class="btn btn-secondary">Edit Details</button>
+            <button type="button" id="print-sb-btn" class="btn btn-secondary">Print / PDF</button>
+            <button type="button" id="add-scene-btn" class="btn btn-primary">+ Add Scene</button>
+          </div>
+        </div>
+
+        <section class="card" id="sb-meta-strip" style="margin-bottom:var(--space-5);"></section>
+
+        <div id="frames-grid" class="sb-board-grid"></div>
+      </main>
+    </div>
+  </div>
+
+  <div id="modal-root"></div>
+
+  <script src="js/mock-data.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/layout.js"></script>
+  <script>
+    (function () {
+      var params = new URLSearchParams(window.location.search);
+      var sbCode = params.get("id") || "";
+      var currentSb = null;
+
+      var ALL_TYPES = [
+        "Organic Reel", "Paid Ad", "Explainer Video", "Product Demo", "Brand Film",
+        "Graphic Design", "Logo Design", "Brand Identity", "Social Carousel",
+        "Poster / Flyer", "Packaging Design", "Web / UI Design", "Presentation Deck"
+      ];
+      var ALL_RATIOS = [
+        "9:16 Vertical", "16:9 Landscape", "1:1 Square", "4:5 Social",
+        "A4 Print", "A3 Poster", "Custom / Flexible"
+      ];
+      var DESIGN_TYPES = [
+        "Graphic Design", "Logo Design", "Brand Identity", "Social Carousel",
+        "Poster / Flyer", "Packaging Design", "Web / UI Design", "Presentation Deck"
+      ];
+      function isDesignBoard(sb) {
+        return sb && DESIGN_TYPES.indexOf(sb.deliverableType) !== -1;
+      }
+
+      function ratioClass(r) {
+        if (!r) return "sb-ratio-9-16";
+        if (r.indexOf("16:9") !== -1) return "sb-ratio-16-9";
+        if (r.indexOf("1:1") !== -1) return "sb-ratio-1-1";
+        if (r.indexOf("4:5") !== -1 || r.indexOf("A4") !== -1 || r.indexOf("A3") !== -1) return "sb-ratio-4-5";
+        if (r.indexOf("Custom") !== -1) return "sb-ratio-16-9";
+        return "sb-ratio-9-16";
+      }
+
+      function statusBadge(s) {
+        return { Approved: "badge-success", "In Review": "badge-warning", Draft: "badge-neutral" }[s] || "badge-neutral";
+      }
+
+      function openMetaModal() {
+        var sb = currentSb;
+        var root = document.getElementById("modal-root");
+        root.innerHTML =
+          '<div class="modal-backdrop"><div class="modal-dialog modal-dialog-lg">' +
+            '<div class="modal-header"><h2 class="modal-title">Edit Storyboard Metadata</h2><button type="button" class="icon-btn" id="mt-close">' + App.ui.icon("x") + "</button></div>" +
+            '<form id="mt-form"><div class="modal-body">' +
+              '<div class="form-row">' +
+                '<div class="form-group"><label class="form-label">Project / Campaign Title</label><input type="text" id="mt-title" class="form-control" value="' + App.utils.escapeHtml(sb.title) + '" required></div>' +
+                '<div class="form-group"><label class="form-label">Client / Brand</label><input type="text" id="mt-client" class="form-control" value="' + App.utils.escapeHtml(sb.clientName) + '" required></div>' +
+              "</div>" +
+              '<div class="form-row">' +
+                '<div class="form-group"><label class="form-label">Format &amp; Aspect Ratio / Size</label><select id="mt-ratio" class="form-control">' + ALL_RATIOS.map(function (r) { return '<option' + (sb.aspectRatio === r ? " selected" : "") + ">" + r + "</option>"; }).join("") + "</select></div>" +
+                '<div class="form-group"><label class="form-label">Runtime / Slide Count / Scope</label><input type="text" id="mt-runtime" class="form-control" value="' + App.utils.escapeHtml(sb.totalRuntime) + '"></div>' +
+              "</div>" +
+              '<div class="form-row">' +
+                '<div class="form-group"><label class="form-label">Deliverable Type</label><select id="mt-type" class="form-control">' + ALL_TYPES.map(function (t) { return '<option' + (sb.deliverableType === t ? " selected" : "") + ">" + t + "</option>"; }).join("") + "</select></div>" +
+                '<div class="form-row" style="gap:8px;">' +
+                  '<div class="form-group"><label class="form-label">Version</label><input type="text" id="mt-ver" class="form-control" value="' + App.utils.escapeHtml(sb.version) + '"></div>' +
+                  '<div class="form-group"><label class="form-label">Status</label><select id="mt-status" class="form-control">' + ["Draft", "In Review", "Approved"].map(function (st) { return '<option' + (sb.status === st ? " selected" : "") + ">" + st + "</option>"; }).join("") + "</select></div>" +
+                "</div>" +
+              "</div>" +
+              '<div class="form-group"><label class="form-label">Creative Objective / Core Message</label><textarea id="mt-obj" class="form-control" rows="2">' + App.utils.escapeHtml(sb.creativeObjective || "") + "</textarea></div>" +
+              '<div class="form-group"><label class="form-label">Target CTA</label><input type="text" id="mt-cta" class="form-control" value="' + App.utils.escapeHtml(sb.targetCta || "") + '"></div>' +
+            '</div><div class="modal-footer">' +
+              '<button type="button" class="btn btn-danger-outline" id="mt-del" style="margin-right:auto;">Delete Storyboard</button>' +
+              '<button type="button" class="btn btn-secondary" id="mt-cancel">Cancel</button>' +
+              '<button type="submit" class="btn btn-primary">Save Details</button>' +
+            "</div></form>" +
+          "</div></div>";
+
+        function close() { root.innerHTML = ""; }
+        document.getElementById("mt-close").addEventListener("click", close);
+        document.getElementById("mt-cancel").addEventListener("click", close);
+        document.getElementById("mt-del").addEventListener("click", function () {
+          App.ui.confirm({ title: "Delete Storyboard", message: "Delete " + sb.title + " and all scenes?", confirmLabel: "Delete", danger: true }).then(function (ok) {
+            if (!ok) return;
+            App.api.deleteStoryboard(sb.id).then(function () { window.location.href = "storyboards.html"; });
+          });
+        });
+        document.getElementById("mt-form").addEventListener("submit", function (e) {
+          e.preventDefault();
+          App.api.updateStoryboard(sb.id, {
+            title: document.getElementById("mt-title").value.trim(),
+            clientName: document.getElementById("mt-client").value.trim(),
+            aspectRatio: document.getElementById("mt-ratio").value,
+            totalRuntime: document.getElementById("mt-runtime").value.trim(),
+            deliverableType: document.getElementById("mt-type").value,
+            version: document.getElementById("mt-ver").value.trim(),
+            status: document.getElementById("mt-status").value,
+            creativeObjective: document.getElementById("mt-obj").value.trim(),
+            targetCta: document.getElementById("mt-cta").value.trim()
+          }).then(function () {
+            close();
+            App.ui.toast("Storyboard metadata saved.", "success");
+            loadAndRender();
+          });
+        });
+      }
+
+      function openSceneEditor(frame) {
+        var checklist = Array.isArray(frame.assetChecklist) ? frame.assetChecklist : [];
+        var root = document.getElementById("modal-root");
+        root.innerHTML =
+          '<div class="modal-backdrop"><div class="modal-dialog modal-dialog-lg" style="max-width:860px;">' +
+            '<div class="modal-header">' +
+              '<h2 class="modal-title">Scene ' + App.utils.escapeHtml(frame.sceneNumber) + " Inspector</h2>" +
+              '<button type="button" class="icon-btn" id="fr-close">' + App.ui.icon("x") + "</button>" +
+            "</div>" +
+            '<form id="fr-form">' +
+              '<div class="modal-body">' +
+                '<div class="tabs" style="margin-bottom:16px;">' +
+                  '<button type="button" class="tab-btn active" data-ftab="visual">Visual &amp; Timing</button>' +
+                  '<button type="button" class="tab-btn" data-ftab="camera">Camera &amp; Motion</button>' +
+                  '<button type="button" class="tab-btn" data-ftab="ost">On-Screen Text</button>' +
+                  '<button type="button" class="tab-btn" data-ftab="audio">Audio (3 Tracks)</button>' +
+                  '<button type="button" class="tab-btn" data-ftab="prod">Production</button>' +
+                "</div>" +
+
+                '<div id="ftab-visual" class="stack-md">' +
+                  '<div class="form-row">' +
+                    '<div class="form-group" style="margin-bottom:0;"><label class="form-label">Scene Number</label><input type="text" id="fr-num" class="form-control" value="' + App.utils.escapeHtml(frame.sceneNumber) + '"></div>' +
+                    '<div class="form-group" style="margin-bottom:0;"><label class="form-label">Timecode Range</label><input type="text" id="fr-tc" class="form-control" value="' + App.utils.escapeHtml(frame.timecodeRange || "") + '"></div>' +
+                  "</div>" +
+                  '<div class="form-row">' +
+                    '<div class="form-group" style="margin-bottom:0;"><label class="form-label">Shot Duration (sec)</label><input type="number" step="0.5" id="fr-dur" class="form-control" value="' + Number(frame.durationSec || 3) + '"></div>' +
+                    '<div class="form-group" style="margin-bottom:0;"><label class="form-label">Section / Stage Marker</label><select id="fr-pace" class="form-control">' + ["Hook", "Problem", "Solution", "Proof", "CTA", "Transition", "Moodboard", "Concept", "Sketch", "Typography", "Color Palette", "Logo Lockup", "Mockup", "Final Art"].map(function (p) { return '<option' + (frame.pacingMarker === p ? " selected" : "") + ">" + p + "</option>"; }).join("") + "</select></div>" +
+                  "</div>" +
+                  '<div class="form-group" style="margin-bottom:0;"><label class="form-label">Frame Image / Reference URL (Optional)</label><input type="url" id="fr-img" class="form-control" placeholder="https://... image link or concept mockup" value="' + App.utils.escapeHtml(frame.frameImageUrl || "") + '"></div>' +
+                  '<div class="form-group" style="margin-bottom:0;"><label class="form-label">Framing &amp; Composition</label><textarea id="fr-framing" class="form-control" rows="2">' + App.utils.escapeHtml(frame.framingNotes || "") + "</textarea></div>" +
+                  '<div class="form-group" style="margin-bottom:0;"><label class="form-label">Key Visual Elements</label><input type="text" id="fr-elements" class="form-control" value="' + App.utils.escapeHtml(frame.keyElements || "") + '"></div>' +
+                  '<div class="form-row">' +
+                    '<div class="form-group" style="margin-bottom:0;"><label class="form-label">Directional Annotation / Arrow</label><input type="text" id="fr-arrow" class="form-control" value="' + App.utils.escapeHtml(frame.directionArrow || "") + '" placeholder="e.g. Slow Push-In, Whip Right"></div>' +
+                    '<div class="form-group" style="margin-bottom:0;justify-content:flex-end;"><label class="checkbox-label"><input type="checkbox" id="fr-safe"' + (frame.showSafeZone ? " checked" : "") + "> Show Platform Safe-Zone Overlay</label></div>" +
+                  "</div>" +
+                "</div>" +
+
+                '<div id="ftab-camera" class="stack-md" style="display:none;">' +
+                  '<div class="form-row">' +
+                    '<div class="form-group" style="margin-bottom:0;"><label class="form-label">Shot Size</label><select id="fr-shot" class="form-control">' + ["Extreme Close-Up", "Close-Up", "Medium Shot", "Wide Shot", "Establishing"].map(function (v) { return '<option' + (frame.shotSize === v ? " selected" : "") + ">" + v + "</option>"; }).join("") + "</select></div>" +
+                    '<div class="form-group" style="margin-bottom:0;"><label class="form-label">Camera Angle</label><select id="fr-angle" class="form-control">' + ["Eye-Level", "Low-Angle", "High-Angle", "Top-Down / Flat Lay", "Over-the-Shoulder"].map(function (v) { return '<option' + (frame.cameraAngle === v ? " selected" : "") + ">" + v + "</option>"; }).join("") + "</select></div>" +
+                  "</div>" +
+                  '<div class="form-row">' +
+                    '<div class="form-group" style="margin-bottom:0;"><label class="form-label">Camera Movement</label><select id="fr-move" class="form-control">' + ["Static", "Pan", "Tilt", "Push-In / Dolly", "Pull-Out", "Handheld", "Whip-Pan", "Zoom", "Orbit"].map(function (v) { return '<option' + (frame.cameraMovement === v ? " selected" : "") + ">" + v + "</option>"; }).join("") + "</select></div>" +
+                    '<div class="form-group" style="margin-bottom:0;"><label class="form-label">Transition Out</label><select id="fr-trans" class="form-control">' + ["Cut", "Match Cut", "J-Cut / L-Cut", "Swipe", "Zoom Transition", "Dissolve", "Wipe", "Mask", "Whip-Pan"].map(function (v) { return '<option' + (frame.transitionOut === v ? " selected" : "") + ">" + v + "</option>"; }).join("") + "</select></div>" +
+                  "</div>" +
+                  '<div class="form-group" style="margin-bottom:0;"><label class="form-label">Subject / Talent Action</label><textarea id="fr-action" class="form-control" rows="2">' + App.utils.escapeHtml(frame.subjectAction || "") + "</textarea></div>" +
+                  '<div class="form-group" style="margin-bottom:0;"><label class="form-label">Motion Graphics &amp; Animation Behavior</label><textarea id="fr-motion" class="form-control" rows="2">' + App.utils.escapeHtml(frame.motionBehavior || "") + "</textarea></div>" +
+                "</div>" +
+
+                '<div id="ftab-ost" class="stack-md" style="display:none;">' +
+                  '<div class="form-group" style="margin-bottom:0;"><label class="form-label">Exact Verbatim On-Screen Copy</label><textarea id="fr-ost" class="form-control" rows="3">' + App.utils.escapeHtml(frame.ostCopy || "") + "</textarea></div>" +
+                  '<div class="form-row">' +
+                    '<div class="form-group" style="margin-bottom:0;"><label class="form-label">Placement &amp; Safe Zone</label><select id="fr-ost-place" class="form-control">' + ["Top", "Center", "Lower Third", "Full-Screen Card"].map(function (v) { return '<option' + (frame.ostPlacement === v ? " selected" : "") + ">" + v + "</option>"; }).join("") + "</select></div>" +
+                    '<div class="form-group" style="margin-bottom:0;"><label class="form-label">Typography &amp; Brand Styling Notes</label><input type="text" id="fr-ost-style" class="form-control" value="' + App.utils.escapeHtml(frame.ostStyle || "") + '"></div>' +
+                  "</div>" +
+                "</div>" +
+
+                '<div id="ftab-audio" class="stack-md" style="display:none;">' +
+                  '<div class="form-group" style="margin-bottom:0;"><label class="form-label">Track 1: Dialogue / Voiceover (VO)</label><textarea id="fr-vo" class="form-control" rows="2">' + App.utils.escapeHtml(frame.audioVo || "") + "</textarea></div>" +
+                  '<div class="form-group" style="margin-bottom:0;"><label class="form-label">Track 2: Sound Effects (SFX)</label><textarea id="fr-sfx" class="form-control" rows="2">' + App.utils.escapeHtml(frame.audioSfx || "") + "</textarea></div>" +
+                  '<div class="form-group" style="margin-bottom:0;"><label class="form-label">Track 3: Music / Score</label><textarea id="fr-music" class="form-control" rows="2">' + App.utils.escapeHtml(frame.audioMusic || "") + "</textarea></div>" +
+                "</div>" +
+
+                '<div id="ftab-prod" class="stack-md" style="display:none;">' +
+                  '<div class="form-group" style="margin-bottom:0;"><label class="form-label">Lighting &amp; Color Mood</label><input type="text" id="fr-light" class="form-control" value="' + App.utils.escapeHtml(frame.lightingMood || "") + '"></div>' +
+                  '<div class="form-group" style="margin-bottom:0;"><label class="form-label">Wardrobe, Props &amp; Location / Set</label><textarea id="fr-props" class="form-control" rows="2">' + App.utils.escapeHtml(frame.wardrobeProps || "") + "</textarea></div>" +
+                  '<div><div class="kpi-top" style="margin-bottom:6px;"><span class="form-label">Asset Checklist</span><button type="button" id="chk-add" class="btn btn-secondary btn-sm">+ Add Item</button></div>' +
+                    '<div id="chk-list">' + checklist.map(function (it) {
+                      return '<div class="chk-row" style="display:flex;gap:8px;align-items:center;margin-bottom:6px;"><input type="checkbox" class="chk-done"' + (it.done ? " checked" : "") + '><input type="text" class="form-control chk-lbl" style="height:32px;" value="' + App.utils.escapeHtml(it.label) + '"><button type="button" class="btn btn-ghost btn-sm chk-rm">' + App.ui.icon("x") + "</button></div>";
+                    }).join("") + "</div>" +
+                  "</div>" +
+                  '<div class="form-group" style="margin-bottom:0;"><label class="form-label">Reviewer Comments / Revision Requests</label><textarea id="fr-comment" class="form-control" rows="2">' + App.utils.escapeHtml(frame.reviewerComment || "") + "</textarea></div>" +
+                  '<label class="checkbox-label"><input type="checkbox" id="fr-approved"' + (frame.approved ? " checked" : "") + "> Frame Approved</label>" +
+                "</div>" +
+              "</div>" +
+              '<div class="modal-footer">' +
+                '<button type="button" class="btn btn-danger-outline" id="fr-del" style="margin-right:auto;">Delete Scene</button>' +
+                '<button type="button" class="btn btn-secondary" id="fr-cancel">Cancel</button>' +
+                '<button type="submit" class="btn btn-primary">Save Scene</button>' +
+              "</div>" +
+            "</form>" +
+          "</div></div>";
+
+        function close() { root.innerHTML = ""; }
+        function wireChk(scope) { scope.querySelectorAll(".chk-rm").forEach(function (b) { b.onclick = function () { b.closest(".chk-row").remove(); }; }); }
+        wireChk(root);
+
+        document.getElementById("chk-add").addEventListener("click", function () {
+          var div = document.createElement("div");
+          div.className = "chk-row";
+          div.style.cssText = "display:flex;gap:8px;align-items:center;margin-bottom:6px;";
+          div.innerHTML = '<input type="checkbox" class="chk-done"><input type="text" class="form-control chk-lbl" style="height:32px;" placeholder="Raw clip, logo, font..."><button type="button" class="btn btn-ghost btn-sm chk-rm">' + App.ui.icon("x") + "</button>";
+          document.getElementById("chk-list").appendChild(div);
+          wireChk(div);
+        });
+
+        root.querySelectorAll("[data-ftab]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            var id = btn.getAttribute("data-ftab");
+            root.querySelectorAll("[data-ftab]").forEach(function (x) { x.classList.toggle("active", x === btn); });
+            ["visual", "camera", "ost", "audio", "prod"].forEach(function (p) {
+              document.getElementById("ftab-" + p).style.display = p === id ? "" : "none";
+            });
+          });
+        });
+
+        document.getElementById("fr-close").addEventListener("click", close);
+        document.getElementById("fr-cancel").addEventListener("click", close);
+        document.getElementById("fr-del").addEventListener("click", function () {
+          App.ui.confirm({ title: "Delete Scene", message: "Delete Scene " + frame.sceneNumber + "?", confirmLabel: "Delete", danger: true }).then(function (ok) {
+            if (!ok) return;
+            App.api.deleteStoryboardFrame(currentSb.id, frame.id).then(function () {
+              close();
+              App.ui.toast("Scene deleted.", "success");
+              loadAndRender();
+            });
+          });
+        });
+
+        document.getElementById("fr-form").addEventListener("submit", function (e) {
+          e.preventDefault();
+          var items = [];
+          root.querySelectorAll(".chk-row").forEach(function (r) {
+            var lbl = r.querySelector(".chk-lbl").value.trim();
+            if (lbl) items.push({ label: lbl, done: r.querySelector(".chk-done").checked });
+          });
+          App.api.updateStoryboardFrame(currentSb.id, frame.id, {
+            sceneNumber: document.getElementById("fr-num").value.trim(),
+            timecodeRange: document.getElementById("fr-tc").value.trim(),
+            durationSec: Number(document.getElementById("fr-dur").value || 3),
+            pacingMarker: document.getElementById("fr-pace").value,
+            frameImageUrl: document.getElementById("fr-img").value.trim(),
+            framingNotes: document.getElementById("fr-framing").value.trim(),
+            keyElements: document.getElementById("fr-elements").value.trim(),
+            directionArrow: document.getElementById("fr-arrow").value.trim(),
+            showSafeZone: document.getElementById("fr-safe").checked,
+            shotSize: document.getElementById("fr-shot").value,
+            cameraAngle: document.getElementById("fr-angle").value,
+            cameraMovement: document.getElementById("fr-move").value,
+            transitionOut: document.getElementById("fr-trans").value,
+            subjectAction: document.getElementById("fr-action").value.trim(),
+            motionBehavior: document.getElementById("fr-motion").value.trim(),
+            ostCopy: document.getElementById("fr-ost").value.trim(),
+            ostPlacement: document.getElementById("fr-ost-place").value,
+            ostStyle: document.getElementById("fr-ost-style").value.trim(),
+            audioVo: document.getElementById("fr-vo").value.trim(),
+            audioSfx: document.getElementById("fr-sfx").value.trim(),
+            audioMusic: document.getElementById("fr-music").value.trim(),
+            lightingMood: document.getElementById("fr-light").value.trim(),
+            wardrobeProps: document.getElementById("fr-props").value.trim(),
+            assetChecklist: items,
+            reviewerComment: document.getElementById("fr-comment").value.trim(),
+            approved: document.getElementById("fr-approved").checked
+          }).then(function () {
+            close();
+            App.ui.toast("Scene updated.", "success");
+            loadAndRender();
+          });
+        });
+      }
+
+      function render() {
+        var sb = currentSb;
+        App.ui.renderShell({
+          activePage: "storyboards",
+          title: sb.title,
+          breadcrumbParent: { label: "Storyboards", href: "storyboards.html" },
+          onRoleChange: loadAndRender
+        });
+
+        var isDesign = isDesignBoard(sb);
+        var panelWord = isDesign ? "Board" : "Scene";
+        document.getElementById("add-scene-btn").textContent = "+ Add " + panelWord;
+        document.getElementById("sb-heading").textContent = sb.title;
+        document.getElementById("sb-subheading").textContent = sb.clientName + " | " + sb.deliverableType + " | " + sb.aspectRatio + (sb.totalRuntime ? " | " + sb.totalRuntime : "");
+
+        document.getElementById("sb-meta-strip").innerHTML =
+          '<div class="card-body" style="display:flex;gap:16px;justify-content:space-between;flex-wrap:wrap;align-items:center;">' +
+            '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">' +
+              '<span class="sb-scene-tab">' + App.utils.escapeHtml(sb.id) + "</span>" +
+              '<span class="badge ' + statusBadge(sb.status) + '">' + App.utils.escapeHtml(sb.status) + "</span>" +
+              '<span class="badge badge-neutral">' + App.utils.escapeHtml(sb.version) + "</span>" +
+              '<span class="table-secondary-text">Updated ' + App.utils.formatDate(sb.updatedDate) + "</span>" +
+            "</div>" +
+            '<div style="font-size:13px;color:var(--color-text-secondary);"><strong>CTA:</strong> ' + App.utils.escapeHtml(sb.targetCta || "None set") + "</div>" +
+          "</div>";
+
+        var frames = sb.frames || [];
+        var rCls = ratioClass(sb.aspectRatio);
+        var grid = document.getElementById("frames-grid");
+        grid.innerHTML = frames.map(function (f) {
+          return (
+            '<article class="sb-paper-card" draggable="true" data-drag-frame="' + f.id + '">' +
+              '<span class="sb-paper-tape"></span>' +
+              '<div class="kpi-top" style="margin-top:6px;">' +
+                '<div style="display:flex;gap:6px;align-items:center;">' +
+                  '<span class="sb-scene-tab">' + panelWord + " " + App.utils.escapeHtml(f.sceneNumber) + "</span>" +
+                  '<span class="badge badge-neutral">' + App.utils.escapeHtml(f.pacingMarker || "") + "</span>" +
+                "</div>" +
+                '<span class="table-secondary-text tabular-nums">' + App.utils.escapeHtml(f.timecodeRange || "") + "</span>" +
+              "</div>" +
+
+              '<div class="sb-frame-canvas ' + rCls + '" data-edit-frame="' + f.id + '" style="cursor:pointer;">' +
+                (f.frameImageUrl ? '<img src="' + App.utils.escapeHtml(f.frameImageUrl) + '" alt="Scene ' + App.utils.escapeHtml(f.sceneNumber) + '">' : '<div style="font-size:12px;color:var(--color-text-muted);max-width:85%;"><strong>' + App.utils.escapeHtml(f.shotSize) + "</strong><br>" + App.utils.escapeHtml(f.keyElements || f.framingNotes || "Click to add sketch URL & notes") + "</div>") +
+                (f.showSafeZone ? '<div class="sb-safe-zone"></div>' : "") +
+                (f.directionArrow ? '<span class="sb-arrow-chip">&rarr; ' + App.utils.escapeHtml(f.directionArrow) + "</span>" : "") +
+              "</div>" +
+
+              '<div style="display:flex;gap:6px;flex-wrap:wrap;">' +
+                '<span class="badge badge-brand">' + App.utils.escapeHtml(f.cameraAngle) + "</span>" +
+                '<span class="badge badge-neutral">' + App.utils.escapeHtml(f.cameraMovement) + "</span>" +
+                '<span class="badge badge-neutral">Out: ' + App.utils.escapeHtml(f.transitionOut) + "</span>" +
+              "</div>" +
+
+              (f.ostCopy ? '<div class="sb-track-line"><strong>On-Screen Text</strong>' + App.utils.escapeHtml(f.ostCopy) + "</div>" : "") +
+              (f.audioVo ? '<div class="sb-track-line"><strong>VO</strong>' + App.utils.escapeHtml(f.audioVo) + "</div>" : "") +
+              (f.audioSfx ? '<div class="sb-track-line"><strong>SFX</strong>' + App.utils.escapeHtml(f.audioSfx) + "</div>" : "") +
+
+              '<div class="no-print" style="display:flex;justify-content:space-between;align-items:center;margin-top:auto;padding-top:8px;border-top:1px dashed var(--color-border-strong);">' +
+                '<span class="badge ' + (f.approved ? "badge-success" : "badge-neutral") + '">' + (f.approved ? "Approved" : "Pending") + "</span>" +
+                '<button type="button" class="btn btn-secondary btn-sm" data-edit-frame="' + f.id + '">Edit Scene</button>' +
+              "</div>" +
+            "</article>"
+          );
+        }).join("");
+
+        grid.querySelectorAll("[data-edit-frame]").forEach(function (el) {
+          el.addEventListener("click", function () {
+            var found = frames.find(function (x) { return String(x.id) === el.getAttribute("data-edit-frame"); });
+            if (found) openSceneEditor(found);
+          });
+        });
+
+        // Smooth Drag-and-Drop Reordering
+        var draggedId = null;
+        grid.querySelectorAll("[data-drag-frame]").forEach(function (card) {
+          card.addEventListener("dragstart", function () {
+            draggedId = card.getAttribute("data-drag-frame");
+            card.classList.add("dragging");
+          });
+          card.addEventListener("dragend", function () {
+            card.classList.remove("dragging");
+          });
+          card.addEventListener("dragover", function (e) { e.preventDefault(); });
+          card.addEventListener("drop", function (e) {
+            e.preventDefault();
+            var targetId = card.getAttribute("data-drag-frame");
+            if (!draggedId || draggedId === targetId) return;
+            var ids = frames.map(function (x) { return String(x.id); });
+            var fromIdx = ids.indexOf(String(draggedId));
+            var toIdx = ids.indexOf(String(targetId));
+            ids.splice(toIdx, 0, ids.splice(fromIdx, 1)[0]);
+            App.api.reorderStoryboardFrames(currentSb.id, ids.map(Number)).then(function () {
+              App.ui.toast("Scenes reordered.", "success");
+              loadAndRender();
+            });
+          });
+        });
+      }
+
+      function loadAndRender() {
+        if (!sbCode) { window.location.href = "storyboards.html"; return; }
+        App.api.getStoryboard(sbCode).then(function (sb) {
+          currentSb = sb;
+          render();
+        }).catch(function (err) {
+          App.ui.toast(err.message || "Storyboard not found.", "danger");
+        });
+      }
+
+      document.getElementById("edit-meta-btn").addEventListener("click", function () { if (currentSb) openMetaModal(); });
+      document.getElementById("print-sb-btn").addEventListener("click", function () { window.print(); });
+      document.getElementById("add-scene-btn").addEventListener("click", function () {
+        if (!currentSb) return;
+        App.api.createStoryboardFrame(currentSb.id, { pacingMarker: "Solution", durationSec: 4 }).then(function (fr) {
+          App.ui.toast("Added Scene " + fr.sceneNumber + ".", "success");
+          loadAndRender();
+        });
+      });
+
+      App.ui.renderShell({ activePage: "storyboards", title: "Storyboard", breadcrumbParent: { label: "Storyboards", href: "storyboards.html" } });
+      loadAndRender();
+    })();
+  </script>
+</body>
+</html>

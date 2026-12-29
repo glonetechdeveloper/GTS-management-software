@@ -18,6 +18,7 @@
     "users": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>',
     "file-signature": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M20 19.5v.5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8.5L20 7.5V14"/><polyline points="14 2 14 8 20 8"/><path d="M8 18h1"/><path d="M18.42 15.61a2.1 2.1 0 1 1 2.97 2.97L16.95 23 13 24l1-3.95z"/></svg>',
     "kanban": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/><path d="M15 3v18"/></svg>',
+    "film": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="20" rx="2.18"/><line x1="7" y1="2" x2="7" y2="22"/><line x1="17" y1="2" x2="17" y2="22"/><line x1="2" y1="12" x2="22" y2="12"/><line x1="2" y1="7" x2="7" y2="7"/><line x1="2" y1="17" x2="7" y2="17"/><line x1="17" y1="17" x2="22" y2="17"/><line x1="17" y1="7" x2="22" y2="7"/></svg>',
     "bar-chart": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="20" x2="12" y2="10"/><line x1="18" y1="20" x2="18" y2="4"/><line x1="6" y1="20" x2="6" y2="16"/></svg>',
     "folder": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>',
     "shield": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>',
@@ -64,6 +65,7 @@
         { id: "crm", label: "CRM & Pipeline", href: "crm.html", icon: "users", perm: "can_edit_crm" },
         { id: "proposals", label: "Proposals", href: "proposals.html", icon: "file-signature", perm: "can_edit_crm" },
         { id: "projects", label: "Projects & Tasks", href: "projects.html", icon: "kanban", perm: null },
+        { id: "storyboards", label: "Storyboards", href: "storyboards.html", icon: "film", perm: null },
         { id: "assets", label: "Asset Library", href: "assets.html", icon: "folder", perm: "can_manage_dam" }
       ]
     },
@@ -416,6 +418,9 @@
               ICONS["menu"] +
             "</button>" +
             '<nav class="breadcrumbs" aria-label="Breadcrumb">' +
+              (options.breadcrumbParent
+                ? '<a href="' + App.utils.escapeHtml(options.breadcrumbParent.href) + '">' + App.utils.escapeHtml(options.breadcrumbParent.label) + '</a><span class="breadcrumb-sep">/</span>'
+                : "") +
               '<span class="breadcrumb-current">' + App.utils.escapeHtml(breadcrumbTitle) + "</span>" +
             "</nav>" +
           "</div>" +

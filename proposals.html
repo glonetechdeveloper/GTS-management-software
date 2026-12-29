@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Proposals | Glonetech Solutions</title>
+  <title>Proposals &amp; Contracts | Glonetech Solutions</title>
   <link rel="icon" type="image/png" href="assets/logow2.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -21,23 +21,68 @@
         <div class="page-header">
           <div class="page-title-group">
             <h1 class="page-title">Proposals &amp; Contracts Hub</h1>
-            <p class="page-subtitle">Manage scopes of work, e-signature statuses, and convert approved proposals into invoices.</p>
+            <p class="page-subtitle">Create proposals and service agreements with toggleable clauses, letterhead support, and PDF or Word export.</p>
           </div>
           <div class="page-actions">
-            <button type="button" id="new-prop-btn" class="btn btn-primary">New Proposal</button>
+            <div class="popover-wrap">
+              <button type="button" id="prop-filter-btn" class="btn btn-secondary" aria-haspopup="true" aria-expanded="false">
+                <span id="prop-filter-label">Filter</span>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:15px;height:15px;"><polyline points="6 9 12 15 18 9"/></svg>
+              </button>
+              <div id="prop-filter-popover" class="popover-panel" style="width:240px;padding:14px;">
+                <div class="form-group" style="margin-bottom:10px;">
+                  <label class="form-label">Document Type</label>
+                  <select id="pf-type" class="form-control">
+                    <option value="">All Types</option>
+                    <option value="Proposal">Proposals</option>
+                    <option value="Contract">Contracts</option>
+                  </select>
+                </div>
+                <div class="form-group" style="margin-bottom:12px;">
+                  <label class="form-label">Status</label>
+                  <select id="pf-status" class="form-control">
+                    <option value="">All Statuses</option>
+                    <option value="Draft">Draft</option>
+                    <option value="Sent">Sent</option>
+                    <option value="Viewed">Viewed</option>
+                    <option value="Approved">Approved</option>
+                    <option value="Signed">Signed</option>
+                    <option value="Expired">Expired</option>
+                  </select>
+                </div>
+                <div style="display:flex;gap:8px;justify-content:flex-end;">
+                  <button type="button" id="pf-clear" class="btn btn-ghost btn-sm">Clear</button>
+                  <button type="button" id="pf-apply" class="btn btn-primary btn-sm">Apply</button>
+                </div>
+              </div>
+            </div>
+
+            <button type="button" id="letterhead-btn" class="btn btn-secondary">Letterhead</button>
+            <button type="button" id="new-prop-btn" class="btn btn-secondary">New Proposal</button>
+            <button type="button" id="new-contract-btn" class="btn btn-primary">New Contract</button>
           </div>
         </div>
 
+        <div id="prop-notice-mount"></div>
+
+        <section class="kpi-grid kpi-grid-4" id="prop-kpis"></section>
+
         <section class="card" style="margin-bottom:var(--space-5);">
-          <div class="card-header"><h2 class="card-title">Active Proposals &amp; Contracts</h2></div>
+          <div class="card-header">
+            <div class="card-title-group">
+              <h2 class="card-title">Proposals &amp; Contracts</h2>
+              <p class="card-subtitle" id="letterhead-status-text">Using default Glonetech letterhead. Upload your 2-page Word (.docx) letterhead anytime.</p>
+            </div>
+          </div>
           <div class="card-body-flush table-wrap">
             <table class="data-table">
               <thead>
                 <tr>
-                  <th>Proposal</th>
+                  <th>Document</th>
+                  <th>Type</th>
                   <th>Client</th>
                   <th>Status</th>
-                  <th>E-Signature</th>
+                  <th>Signature</th>
                   <th class="text-right">Value</th>
                   <th class="text-right">Actions</th>
                 </tr>
@@ -48,9 +93,9 @@
         </section>
 
         <section class="grid-3">
-          <article class="card"><div class="card-body"><div class="kpi-label">Template</div><h3 style="margin:6px 0 4px;">Monthly Video Retainer</h3><p class="table-secondary-text">Short-form Reels, TikTok editing, scripting, and raw archive.</p><button type="button" class="btn btn-secondary btn-sm" style="margin-top:12px;" data-tpl="Monthly Video Retainer">Use Template</button></div></article>
-          <article class="card"><div class="card-body"><div class="kpi-label">Template</div><h3 style="margin:6px 0 4px;">Brand Identity Package</h3><p class="table-secondary-text">Logo suite, typography, brand guidelines, and social kit.</p><button type="button" class="btn btn-secondary btn-sm" style="margin-top:12px;" data-tpl="Brand Identity Package">Use Template</button></div></article>
-          <article class="card"><div class="card-body"><div class="kpi-label">Template</div><h3 style="margin:6px 0 4px;">Campaign Launch Sprint</h3><p class="table-secondary-text">Concept deck, hero video cut, ad variations, and reporting.</p><button type="button" class="btn btn-secondary btn-sm" style="margin-top:12px;" data-tpl="Campaign Launch Sprint">Use Template</button></div></article>
+          <article class="card"><div class="card-body"><div class="kpi-label">Proposal Template</div><h3 style="margin:6px 0 4px;">Monthly Video Retainer</h3><p class="table-secondary-text">Short-form Reels, TikTok editing, scripting, and raw archive.</p><button type="button" class="btn btn-secondary btn-sm" style="margin-top:12px;" data-tpl="Proposal|Monthly Video Retainer|Monthly Retainer Agreement">Use Template</button></div></article>
+          <article class="card"><div class="card-body"><div class="kpi-label">Contract Template</div><h3 style="margin:6px 0 4px;">Video Production Contract</h3><p class="table-secondary-text">Includes full Glonetech clauses, 70/30 terms, privacy, and IP.</p><button type="button" class="btn btn-secondary btn-sm" style="margin-top:12px;" data-tpl="Contract|Brand Launch Video Agreement|Video Production Contract">Use Template</button></div></article>
+          <article class="card"><div class="card-body"><div class="kpi-label">Contract Template</div><h3 style="margin:6px 0 4px;">Brand Identity Contract</h3><p class="table-secondary-text">Logo suite, guidelines, delivery milestones, and ownership terms.</p><button type="button" class="btn btn-secondary btn-sm" style="margin-top:12px;" data-tpl="Contract|Brand Identity & Design Agreement|Brand Identity & Design Contract">Use Template</button></div></article>
         </section>
       </main>
     </div>
@@ -63,138 +108,590 @@
   <script src="js/layout.js"></script>
   <script>
     (function () {
+      var state = {
+        documents: [],
+        defaultClauses: [],
+        contractTypes: [],
+        letterhead: null
+      };
+      var filters = { docType: "", status: "" };
+
       function badgeClass(s) {
         return { Approved: "badge-success", Signed: "badge-success", Sent: "badge-info", Viewed: "badge-brand", Draft: "badge-neutral", Expired: "badge-danger" }[s] || "badge-neutral";
       }
 
-      function openScopeModal(p) {
+      function fmtDocMoney(val, cur) {
+        return (cur || "NGN") + " " + Math.round(Number(val || 0)).toLocaleString("en-US");
+      }
+
+      function formatLongDate(iso) {
+        if (!iso) return "N/A";
+        var d = new Date(iso + "T00:00:00");
+        if (isNaN(d.getTime())) return iso;
+        return d.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+      }
+
+      function openLetterheadModal() {
+        var lh = state.letterhead;
         var root = document.getElementById("modal-root");
         root.innerHTML =
           '<div class="modal-backdrop"><div class="modal-dialog">' +
-            '<div class="modal-header"><h2 class="modal-title">' + App.utils.escapeHtml(p.title) + '</h2><button type="button" class="icon-btn" id="sc-close">' + App.ui.icon("x") + "</button></div>" +
-            '<div class="modal-body stack-md">' +
-              '<div><span class="badge ' + badgeClass(p.status) + '">' + p.status + '</span> <span class="badge badge-neutral">' + p.signatureStatus + "</span></div>" +
-              '<div><div class="kpi-label">Client</div><div class="table-primary-text" style="margin-top:4px;">' + App.utils.escapeHtml(p.clientName) + "</div></div>" +
-              '<div><div class="kpi-label">Scope of Work</div><p style="margin:6px 0 0;color:var(--color-text-secondary);">' + App.utils.escapeHtml(p.scope) + "</p></div>" +
-            '</div><div class="modal-footer">' +
-              (p.status === "Approved" ? '<button type="button" class="btn btn-accent" id="sc-convert">Convert to Invoice</button>' : '<button type="button" class="btn btn-secondary" id="sc-approve">Mark Approved</button>') +
-              '<button type="button" class="btn btn-primary" id="sc-done">Close</button>' +
-            "</div></div></div>";
+            '<div class="modal-header"><h2 class="modal-title">Upload Word Letterhead (.docx)</h2><button type="button" class="icon-btn" id="lh-close">' + App.ui.icon("x") + "</button></div>" +
+            '<form id="lh-form"><div class="modal-body stack-md">' +
+              '<p style="margin:0;font-size:13px;color:var(--color-text-secondary);">Upload your 2-page Word letterhead: <strong>Page 1</strong> with heading and footer, and <strong>Page 2</strong> with footer only. Generated Word files automatically keep the heading on Page 1 only and duplicate the footer on every page.</p>' +
+              (lh ? '<div class="comparison-box"><div class="kpi-label">Active Letterhead</div><div class="table-primary-text" style="margin-top:4px;">' + App.utils.escapeHtml(lh.originalName) + '</div><div class="table-secondary-text">Uploaded ' + App.utils.escapeHtml(lh.uploadedAt) + "</div></div>" : "") +
+              '<div class="form-group" style="margin-bottom:0;"><label class="form-label">Select .docx File</label><input type="file" id="lh-file" class="form-control" accept=".docx" style="padding-top:7px;" required></div>' +
+              '<div class="form-row">' +
+                '<div class="form-group" style="margin-bottom:0;"><label class="form-label">Header Clearance (inches)</label><input type="number" step="0.05" min="0.8" max="4" id="lh-top" class="form-control" value="' + (lh ? lh.topMarginInches : 1.65) + '"></div>' +
+                '<div class="form-group" style="margin-bottom:0;"><label class="form-label">Footer Clearance (inches)</label><input type="number" step="0.05" min="0.6" max="2.5" id="lh-bot" class="form-control" value="' + (lh ? lh.bottomMarginInches : 1.05) + '"></div>' +
+              "</div>" +
+            '</div><div class="modal-footer"><button type="button" class="btn btn-secondary" id="lh-cancel">Cancel</button><button type="submit" class="btn btn-primary">Upload Letterhead</button></div></form>' +
+          "</div></div>";
+
         function close() { root.innerHTML = ""; }
-        document.getElementById("sc-close").addEventListener("click", close);
-        document.getElementById("sc-done").addEventListener("click", close);
-        var approveBtn = document.getElementById("sc-approve");
-        if (approveBtn) {
-          approveBtn.addEventListener("click", function () {
-            var d = App.api.getDbSync();
-            var item = d.proposals.find(function (x) { return x.id === p.id; });
-            if (item) { item.status = "Approved"; item.signatureStatus = "Signed"; localStorage.setItem(App.config.storageKey, JSON.stringify(d)); }
+        document.getElementById("lh-close").addEventListener("click", close);
+        document.getElementById("lh-cancel").addEventListener("click", close);
+        document.getElementById("lh-form").addEventListener("submit", function (e) {
+          e.preventDefault();
+          var file = document.getElementById("lh-file").files[0];
+          if (!file) return;
+          App.api.uploadLetterhead(
+            file,
+            document.getElementById("lh-top").value,
+            document.getElementById("lh-bot").value
+          ).then(function () {
             close();
-            App.ui.toast("Proposal marked Approved.", "success");
-            render();
+            App.ui.toast("Letterhead uploaded and activated.", "success");
+            loadAndRender();
+          }).catch(function (err) {
+            App.ui.toast(err.message || "Upload failed.", "danger");
           });
-        }
-        var convertBtn = document.getElementById("sc-convert");
-        if (convertBtn) {
-          convertBtn.addEventListener("click", function () {
-            convertToInvoice(p);
-            close();
-          });
-        }
+        });
       }
 
-      function convertToInvoice(p) {
-        App.api.createInvoice({
-          clientId: p.clientId,
-          clientName: p.clientName,
-          issueDate: "2026-12-29",
-          dueDate: "2027-01-15",
+      function buildClauseCardHtml(clause, idx) {
+        var enabled = clause.enabled !== false;
+        return (
+          '<div class="clause-item-card' + (enabled ? "" : " clause-disabled") + '" data-clause-row="' + idx + '">' +
+            '<div class="kpi-top" style="margin-bottom:6px;">' +
+              '<input type="text" class="form-control cl-title" style="height:32px;font-weight:600;margin-right:10px;" value="' + App.utils.escapeHtml(clause.title || "") + '" placeholder="Clause title">' +
+              '<div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">' +
+                '<input type="checkbox" class="switch-input cl-enabled"' + (enabled ? " checked" : "") + ' title="Include clause">' +
+                '<button type="button" class="btn btn-ghost btn-sm cl-remove" style="padding:0 6px;height:28px;">' + App.ui.icon("x") + "</button>" +
+              "</div>" +
+            "</div>" +
+            '<textarea class="form-control cl-body" rows="2" style="font-size:13px;">' + App.utils.escapeHtml(clause.body || "") + "</textarea>" +
+          "</div>"
+        );
+      }
+
+      function openDocumentFormModal(docType, existing, templateDefaults) {
+        var isEdit = Boolean(existing);
+        var type = existing ? existing.docType : (docType || "Proposal");
+        var isContract = type === "Contract";
+        var db = App.api.getDbSync();
+        var clientDatalist = '<datalist id="prop-clients-list">' + (db.clients || []).map(function (c) {
+          return '<option value="' + App.utils.escapeHtml(c.name) + '">';
+        }).join("") + "</datalist>";
+
+        var baseClauses = (existing && existing.clauses && existing.clauses.length)
+          ? existing.clauses
+          : JSON.parse(JSON.stringify(state.defaultClauses || []));
+
+        // Proposals start with key terms enabled; contracts start with all clauses enabled
+        if (!existing && !isContract) {
+          baseClauses = baseClauses.map(function (c) {
+            return Object.assign({}, c, {
+              enabled: ["scope", "delivery_timeline", "payment_terms", "revisions", "privacy_confidentiality"].indexOf(c.key) !== -1
+            });
+          });
+        }
+
+        var d = existing || {
+          title: (templateDefaults && templateDefaults.title) || "",
+          contractType: (templateDefaults && templateDefaults.contractType) || (isContract ? "Video Production Contract" : "Monthly Retainer Agreement"),
+          clientName: "",
+          contactPerson: "",
+          clientEmail: "",
+          clientAddress: "",
+          currency: "NGN",
+          value: 0,
+          paymentTerms: "70% upfront, 30% on delivery",
+          deliveryTimeline: "14 business days from deposit and complete brief",
+          effectiveDate: "2026-12-29",
+          validUntil: "2027-01-15",
           status: "Draft",
-          taxRate: 0,
-          discount: 0,
-          notes: "Converted from proposal " + p.id + ": " + p.title,
-          items: [{ description: p.title, qty: 1, rate: p.value }]
-        }).then(function () {
-          App.ui.toast("Draft invoice created in Invoices.", "success");
-          setTimeout(function () { window.location.href = "invoices.html"; }, 450);
+          signatureStatus: isContract ? "Awaiting Signature" : "Not Sent",
+          fontFamily: "Times New Roman",
+          fontSize: 14,
+          scope: "",
+          deliverables: "",
+          notes: ""
+        };
+
+        var contractTypes = state.contractTypes.length ? state.contractTypes : [
+          "Monthly Retainer Agreement",
+          "Video Production Contract",
+          "Brand Identity & Design Contract",
+          "Social Media & Marketing Contract",
+          "Campaign Launch Agreement",
+          "Custom Project Contract"
+        ];
+
+        var root = document.getElementById("modal-root");
+        root.innerHTML =
+          '<div class="modal-backdrop"><div class="modal-dialog modal-dialog-lg" style="max-width:820px;">' +
+            '<div class="modal-header">' +
+              '<h2 class="modal-title">' + (isEdit ? ("Edit " + type + " " + existing.id) : ("Create New " + type)) + "</h2>" +
+              '<button type="button" class="icon-btn" id="df-close">' + App.ui.icon("x") + "</button>" +
+            "</div>" +
+            '<form id="df-form">' +
+              '<div class="modal-body stack-md">' +
+                clientDatalist +
+                '<div class="form-row">' +
+                  '<div class="form-group" style="margin-bottom:0;"><label class="form-label">' + type + ' Title</label><input type="text" id="df-title" class="form-control" value="' + App.utils.escapeHtml(d.title) + '" placeholder="' + (isContract ? "e.g. Video Production Services Agreement" : "e.g. Q1 Social Video Proposal") + '" required></div>' +
+                  '<div class="form-group" style="margin-bottom:0;"><label class="form-label">' + (isContract ? "Contract Type" : "Proposal Category") + '</label><select id="df-ctype" class="form-control">' + contractTypes.map(function (t) { return '<option value="' + App.utils.escapeHtml(t) + '"' + (d.contractType === t ? " selected" : "") + ">" + App.utils.escapeHtml(t) + "</option>"; }).join("") + "</select></div>" +
+                "</div>" +
+
+                '<div class="form-row">' +
+                  '<div class="form-group" style="margin-bottom:0;"><label class="form-label">Client / Organisation</label><input type="text" id="df-client" list="prop-clients-list" class="form-control" value="' + App.utils.escapeHtml(d.clientName) + '" required></div>' +
+                  '<div class="form-group" style="margin-bottom:0;"><label class="form-label">Contact Person</label><input type="text" id="df-contact" class="form-control" value="' + App.utils.escapeHtml(d.contactPerson || "") + '"></div>' +
+                "</div>" +
+
+                '<div class="form-row">' +
+                  '<div class="form-group" style="margin-bottom:0;"><label class="form-label">Client Email</label><input type="email" id="df-email" class="form-control" value="' + App.utils.escapeHtml(d.clientEmail || "") + '"></div>' +
+                  '<div class="form-group" style="margin-bottom:0;"><label class="form-label">Client Address</label><input type="text" id="df-address" class="form-control" value="' + App.utils.escapeHtml(d.clientAddress || "") + '" placeholder="City, State, Country"></div>' +
+                "</div>" +
+
+                '<div class="form-row">' +
+                  '<div class="form-group" style="margin-bottom:0;"><label class="form-label">Project Fee</label>' +
+                    '<div class="money-input-group">' +
+                      '<select id="df-currency" class="money-currency-select">' + ["NGN", "USD", "GBP", "CAD"].map(function (c) { return '<option value="' + c + '"' + ((d.currency || "NGN") === c ? " selected" : "") + ">" + c + "</option>"; }).join("") + "</select>" +
+                      '<input type="text" inputmode="decimal" id="df-value" class="money-amount-input" value="' + App.utils.formatInputCommas(d.value || 0) + '" required>' +
+                    "</div>" +
+                  "</div>" +
+                  '<div class="form-group" style="margin-bottom:0;"><label class="form-label">Delivery Timeline</label><input type="text" id="df-delivery" class="form-control" value="' + App.utils.escapeHtml(d.deliveryTimeline || "") + '" placeholder="e.g. 14 business days from deposit"></div>' +
+                "</div>" +
+
+                '<div class="form-row">' +
+                  '<div class="form-group" style="margin-bottom:0;"><label class="form-label">Payment Terms</label><input type="text" id="df-terms" class="form-control" value="' + App.utils.escapeHtml(d.paymentTerms || "70% upfront, 30% on delivery") + '"></div>' +
+                  '<div class="form-row" style="gap:8px;">' +
+                    '<div class="form-group" style="margin-bottom:0;"><label class="form-label">Font</label><select id="df-font" class="form-control"><option value="Times New Roman"' + (d.fontFamily === "Times New Roman" ? " selected" : "") + '>Times New Roman</option><option value="Georgia"' + (d.fontFamily === "Georgia" ? " selected" : "") + '>Georgia</option><option value="Arial"' + (d.fontFamily === "Arial" ? " selected" : "") + '>Arial</option></select></div>' +
+                    '<div class="form-group" style="margin-bottom:0;"><label class="form-label">Font Size (pt)</label><select id="df-fontsize" class="form-control">' + [11, 12, 13, 14, 15, 16, 18].map(function (sz) { return '<option value="' + sz + '"' + (Number(d.fontSize || 14) === sz ? " selected" : "") + ">" + sz + " pt</option>"; }).join("") + "</select></div>" +
+                  "</div>" +
+                "</div>" +
+
+                '<div class="form-row">' +
+                  '<div class="form-group" style="margin-bottom:0;"><label class="form-label">Effective / Issue Date</label><input type="date" id="df-eff" class="form-control" value="' + (d.effectiveDate || "2026-12-29") + '"></div>' +
+                  '<div class="form-group" style="margin-bottom:0;"><label class="form-label">Valid Until</label><input type="date" id="df-valid" class="form-control" value="' + (d.validUntil || "") + '"></div>' +
+                "</div>" +
+
+                '<div class="form-group" style="margin-bottom:0;"><label class="form-label">Overview &amp; Scope of Work</label><textarea id="df-scope" class="form-control" rows="3" placeholder="Summarize project goals, background, and scope">' + App.utils.escapeHtml(d.scope || "") + "</textarea></div>" +
+                '<div class="form-group" style="margin-bottom:0;"><label class="form-label">Deliverables (one per line)</label><textarea id="df-deliverables" class="form-control" rows="3" placeholder="- 1 x Hero video (90 seconds)&#10;- 3 x Paid social cutdowns">' + App.utils.escapeHtml(d.deliverables || "") + "</textarea></div>" +
+
+                '<div>' +
+                  '<div class="kpi-top" style="margin-bottom:8px;">' +
+                    '<span class="form-label">Clauses (Toggle ON/OFF to include or exclude)</span>' +
+                    '<button type="button" id="df-add-clause" class="btn btn-secondary btn-sm">+ Add Custom Clause</button>' +
+                  "</div>" +
+                  '<div id="clauses-mount" class="stack-sm">' + baseClauses.map(buildClauseCardHtml).join("") + "</div>" +
+                "</div>" +
+
+                '<div class="form-group" style="margin-bottom:0;"><label class="form-label">Additional Notes</label><textarea id="df-notes" class="form-control" rows="2">' + App.utils.escapeHtml(d.notes || "") + "</textarea></div>" +
+              "</div>" +
+              '<div class="modal-footer">' +
+                '<button type="button" class="btn btn-secondary" id="df-cancel">Cancel</button>' +
+                '<button type="submit" class="btn btn-primary">' + (isEdit ? "Save Changes" : ("Create " + type)) + "</button>" +
+              "</div>" +
+            "</form>" +
+          "</div></div>";
+
+        function close() { root.innerHTML = ""; }
+        function wireClauses(scope) {
+          scope.querySelectorAll(".cl-enabled").forEach(function (sw) {
+            sw.addEventListener("change", function () {
+              sw.closest(".clause-item-card").classList.toggle("clause-disabled", !sw.checked);
+            });
+          });
+          scope.querySelectorAll(".cl-remove").forEach(function (btn) {
+            btn.addEventListener("click", function () {
+              btn.closest(".clause-item-card").remove();
+            });
+          });
+        }
+
+        App.ui.bindMoneyInput(document.getElementById("df-value"));
+        wireClauses(root);
+
+        document.getElementById("df-add-clause").addEventListener("click", function () {
+          var wrap = document.createElement("div");
+          wrap.innerHTML = buildClauseCardHtml({ key: "custom_" + Date.now(), title: "Custom Clause", body: "", enabled: true }, Date.now());
+          var card = wrap.firstElementChild;
+          document.getElementById("clauses-mount").appendChild(card);
+          wireClauses(card);
         });
+
+        document.getElementById("df-close").addEventListener("click", close);
+        document.getElementById("df-cancel").addEventListener("click", close);
+        document.getElementById("df-form").addEventListener("submit", function (e) {
+          e.preventDefault();
+          var clauses = [];
+          root.querySelectorAll(".clause-item-card").forEach(function (card, idx) {
+            clauses.push({
+              key: "clause_" + idx,
+              title: card.querySelector(".cl-title").value.trim(),
+              body: card.querySelector(".cl-body").value.trim(),
+              enabled: card.querySelector(".cl-enabled").checked
+            });
+          });
+          var valRaw = document.getElementById("df-value").value.replace(/,/g, "").trim();
+          var payload = {
+            docType: type,
+            contractType: document.getElementById("df-ctype").value,
+            title: document.getElementById("df-title").value.trim(),
+            clientName: document.getElementById("df-client").value.trim(),
+            contactPerson: document.getElementById("df-contact").value.trim(),
+            clientEmail: document.getElementById("df-email").value.trim(),
+            clientAddress: document.getElementById("df-address").value.trim(),
+            currency: document.getElementById("df-currency").value,
+            value: parseFloat(valRaw) || 0,
+            deliveryTimeline: document.getElementById("df-delivery").value.trim(),
+            paymentTerms: document.getElementById("df-terms").value.trim(),
+            fontFamily: document.getElementById("df-font").value,
+            fontSize: Number(document.getElementById("df-fontsize").value || 14),
+            effectiveDate: document.getElementById("df-eff").value || null,
+            validUntil: document.getElementById("df-valid").value || null,
+            scope: document.getElementById("df-scope").value.trim(),
+            deliverables: document.getElementById("df-deliverables").value.trim(),
+            notes: document.getElementById("df-notes").value.trim(),
+            clauses: clauses
+          };
+
+          var p = isEdit ? App.api.updateProposal(existing.id, payload) : App.api.createProposal(payload);
+          p.then(function (saved) {
+            close();
+            App.ui.toast(isEdit ? "Document updated." : (type + " created."), "success");
+            loadAndRender();
+            if (saved) openPreviewModal(saved);
+          }).catch(function (err) {
+            App.ui.toast(err.message || "Could not save document.", "danger");
+          });
+        });
+      }
+
+      function buildDocumentBlocks(doc) {
+        var fontSize = Number(doc.fontSize || 14);
+        var enabledClauses = (doc.clauses || []).filter(function (c) { return c.enabled !== false; });
+        var docHeading = doc.docType === "Contract" ? "SERVICE AGREEMENT / CONTRACT" : "PROJECT PROPOSAL";
+        var blocks = [];
+
+        blocks.push(
+          '<div class="doc-block" style="margin-bottom:8px;">' +
+            '<div style="color:#0D5C6E;font-weight:700;font-size:' + Math.max(10, fontSize - 2) + 'pt;letter-spacing:0.05em;">' + docHeading + "</div>" +
+            '<div style="margin:3px 0 6px;font-size:' + (fontSize + 4) + 'pt;font-weight:700;color:#111315;line-height:1.2;">' + App.utils.escapeHtml(doc.title) + "</div>" +
+          "</div>"
+        );
+
+        var metaLines = [
+          "<strong>Reference No.:</strong> " + App.utils.escapeHtml(doc.id),
+          "<strong>Date:</strong> " + formatLongDate(doc.effectiveDate || doc.updatedDate),
+          "<strong>Prepared For:</strong> " + App.utils.escapeHtml(doc.clientName) + (doc.contactPerson ? " (Attn: " + App.utils.escapeHtml(doc.contactPerson) + ")" : "")
+        ];
+        if (doc.clientEmail) metaLines.push("<strong>Email:</strong> " + App.utils.escapeHtml(doc.clientEmail));
+        if (doc.clientAddress) metaLines.push("<strong>Address:</strong> " + App.utils.escapeHtml(doc.clientAddress));
+        if (doc.docType === "Contract" && doc.contractType) metaLines.push("<strong>Contract Type:</strong> " + App.utils.escapeHtml(doc.contractType));
+        metaLines.push("<strong>Project Fee:</strong> " + fmtDocMoney(doc.value, doc.currency));
+        if (doc.paymentTerms) metaLines.push("<strong>Payment Terms:</strong> " + App.utils.escapeHtml(doc.paymentTerms));
+        if (doc.deliveryTimeline) metaLines.push("<strong>Delivery Timeline:</strong> " + App.utils.escapeHtml(doc.deliveryTimeline));
+        if (doc.validUntil) metaLines.push("<strong>Valid Until:</strong> " + formatLongDate(doc.validUntil));
+
+        blocks.push('<div class="doc-block" style="margin-bottom:14px;">' + metaLines.map(function (l) { return '<div style="margin-bottom:2px;">' + l + "</div>"; }).join("") + "</div>");
+
+        if (doc.scope) {
+          blocks.push(
+            '<div class="doc-block">' +
+              '<div style="font-weight:700;font-size:' + (fontSize + 1) + 'pt;margin:6px 0 3px;">Overview &amp; Scope of Work</div>' +
+              '<div style="margin:0;">' + App.utils.escapeHtml(doc.scope) + "</div>" +
+            "</div>"
+          );
+        }
+
+        if (doc.deliverables) {
+          blocks.push(
+            '<div class="doc-block">' +
+              '<div style="font-weight:700;font-size:' + (fontSize + 1) + 'pt;margin:6px 0 3px;">Deliverables</div>' +
+              '<div style="white-space:pre-line;">' + App.utils.escapeHtml(doc.deliverables) + "</div>" +
+            "</div>"
+          );
+        }
+
+        if (enabledClauses.length) {
+          blocks.push(
+            '<div class="doc-block" style="margin-top:8px;">' +
+              '<div style="font-weight:700;font-size:' + (fontSize + 2) + 'pt;border-bottom:1px solid #CBD5E1;padding-bottom:3px;">' + (doc.docType === "Contract" ? "Terms &amp; Clauses" : "Key Terms") + "</div>" +
+            "</div>"
+          );
+          enabledClauses.forEach(function (c, i) {
+            blocks.push(
+              '<div class="doc-block" style="margin-bottom:10px;">' +
+                '<div><strong>' + (i + 1) + ". " + App.utils.escapeHtml(c.title) + "</strong></div>" +
+                '<div style="margin-top:2px;">' + App.utils.escapeHtml(c.body) + "</div>" +
+              "</div>"
+            );
+          });
+        }
+
+        if (doc.notes) {
+          blocks.push(
+            '<div class="doc-block">' +
+              '<div><strong>Additional Notes:</strong></div>' +
+              '<div style="margin-top:2px;">' + App.utils.escapeHtml(doc.notes) + "</div>" +
+            "</div>"
+          );
+        }
+
+        blocks.push(
+          '<div class="doc-block" style="margin-top:18px;">' +
+            '<div style="font-weight:700;font-size:' + (fontSize + 1) + 'pt;margin-bottom:10px;">Acceptance &amp; Signatures</div>' +
+            '<div style="margin-bottom:16px;"><strong>For Glonetech Solutions:</strong> ______________________ &nbsp; Date: _____________</div>' +
+            '<div><strong>For ' + App.utils.escapeHtml(doc.clientName) + ':</strong> ______________________ &nbsp; Date: _____________</div>' +
+          "</div>"
+        );
+
+        return blocks;
+      }
+
+      function paginateIntoA4Sheets(container, blocks, fontFam, fontSize) {
+        container.innerHTML = "";
+        function makeSheet(pageNum) {
+          var sheet = document.createElement("div");
+          sheet.className = "a4-sheet " + (pageNum === 1 ? "a4-sheet-first" : "a4-sheet-next");
+          sheet.style.fontFamily = "'" + fontFam + "', Times, serif";
+          sheet.style.fontSize = fontSize + "pt";
+          sheet.innerHTML =
+            '<span class="a4-sheet-badge no-print">Page ' + pageNum + "</span>" +
+            '<div class="a4-sheet-content"></div>';
+          container.appendChild(sheet);
+          return sheet;
+        }
+
+        var pageNum = 1;
+        var sheet = makeSheet(pageNum);
+        var content = sheet.querySelector(".a4-sheet-content");
+
+        blocks.forEach(function (html) {
+          var wrap = document.createElement("div");
+          wrap.innerHTML = html;
+          var el = wrap.firstElementChild;
+          content.appendChild(el);
+          // If this block overflows the safe A4 content box (above footer), move it to a new A4 page
+          if (content.scrollHeight > content.clientHeight + 1 && content.children.length > 1) {
+            content.removeChild(el);
+            pageNum += 1;
+            sheet = makeSheet(pageNum);
+            content = sheet.querySelector(".a4-sheet-content");
+            content.appendChild(el);
+          }
+        });
+
+        // Update badges to show "Page X of N"
+        var total = pageNum;
+        container.querySelectorAll(".a4-sheet-badge").forEach(function (b, idx) {
+          b.textContent = "Page " + (idx + 1) + " of " + total;
+        });
+      }
+
+      function openPreviewModal(doc) {
+        var fontFam = doc.fontFamily || "Times New Roman";
+        var fontSize = Number(doc.fontSize || 14);
+
+        var root = document.getElementById("modal-root");
+        root.innerHTML =
+          '<div class="modal-backdrop"><div class="modal-dialog modal-dialog-lg" style="max-width:920px;width:96vw;">' +
+            '<div class="modal-header no-print"><h2 class="modal-title">' + App.utils.escapeHtml(doc.id + " | " + doc.title) + '</h2><button type="button" class="icon-btn" id="pv-close">' + App.ui.icon("x") + "</button></div>" +
+            '<div class="modal-body print-area" style="background-color:#E2E5EA;padding:0;overflow:auto;">' +
+              '<div id="a4-stack-mount" class="a4-preview-stack"></div>' +
+            "</div>" +
+            '<div class="modal-footer no-print" style="flex-wrap:wrap;">' +
+              '<button type="button" class="btn btn-danger-outline" id="pv-del" style="margin-right:auto;">Delete</button>' +
+              '<button type="button" class="btn btn-secondary" id="pv-edit">Edit</button>' +
+              '<button type="button" class="btn btn-secondary" id="pv-pdf">Download PDF</button>' +
+              '<button type="button" class="btn btn-secondary" id="pv-docx">Download Word (.docx)</button>' +
+              (doc.status !== "Approved" && doc.status !== "Signed" ? '<button type="button" class="btn btn-accent" id="pv-approve">Mark Approved</button>' : "") +
+              (doc.status === "Approved" || doc.status === "Signed" ? '<button type="button" class="btn btn-primary" id="pv-convert">Convert to Invoice</button>' : '<button type="button" class="btn btn-primary" id="pv-done">Done</button>') +
+            "</div>" +
+          "</div></div>";
+
+        // Paginate blocks strictly into separate A4 sheets after modal mounts
+        paginateIntoA4Sheets(
+          document.getElementById("a4-stack-mount"),
+          buildDocumentBlocks(doc),
+          fontFam,
+          fontSize
+        );
+
+        function close() { root.innerHTML = ""; }
+        document.getElementById("pv-close").addEventListener("click", close);
+        var doneBtn = document.getElementById("pv-done");
+        if (doneBtn) doneBtn.addEventListener("click", close);
+        document.getElementById("pv-edit").addEventListener("click", function () { openDocumentFormModal(doc.docType, doc); });
+        document.getElementById("pv-pdf").addEventListener("click", function () { window.print(); });
+        document.getElementById("pv-docx").addEventListener("click", function () {
+          App.api.downloadProposalDocx(doc.id).then(function () {
+            App.ui.toast("Word document downloaded.", "success");
+          }).catch(function (err) {
+            App.ui.toast(err.message || "Could not export Word document.", "danger");
+          });
+        });
+        document.getElementById("pv-del").addEventListener("click", function () {
+          App.ui.confirm({ title: "Delete Document", message: "Delete " + doc.id + " permanently?", confirmLabel: "Delete", danger: true }).then(function (ok) {
+            if (!ok) return;
+            App.api.deleteProposal(doc.id).then(function () {
+              close();
+              App.ui.toast("Document deleted.", "success");
+              loadAndRender();
+            });
+          });
+        });
+        var appBtn = document.getElementById("pv-approve");
+        if (appBtn) {
+          appBtn.addEventListener("click", function () {
+            App.api.updateProposal(doc.id, { status: "Approved", signatureStatus: "Signed" }).then(function () {
+              App.ui.toast("Marked Approved & Signed.", "success");
+              close();
+              loadAndRender();
+            });
+          });
+        }
+        var convBtn = document.getElementById("pv-convert");
+        if (convBtn) {
+          convBtn.addEventListener("click", function () {
+            App.api.createInvoice({
+              clientName: doc.clientName,
+              contactPerson: doc.contactPerson || "",
+              project: doc.title,
+              issueDate: "2026-12-29",
+              dueDate: "2027-01-15",
+              paymentTerms: doc.paymentTerms || "70% upfront, 30% on delivery",
+              currency: doc.currency || "NGN",
+              status: "Draft",
+              taxRate: 7.5,
+              discount: 0,
+              notes: "Converted from " + doc.id + ": " + doc.title,
+              items: [{ title: doc.title, description: doc.deliveryTimeline || "", qty: 1, rate: doc.value }]
+            }).then(function () {
+              App.ui.toast("Draft invoice created in Invoices.", "success");
+              setTimeout(function () { window.location.href = "invoices.html"; }, 450);
+            }).catch(function (err) {
+              App.ui.toast(err.message || "Could not convert to invoice.", "danger");
+            });
+          });
+        }
       }
 
       function render() {
-        var db = App.api.getDbSync();
-        document.getElementById("prop-body").innerHTML = db.proposals.map(function (p) {
-          return (
-            "<tr>" +
-              '<td><div class="table-primary-text">' + App.utils.escapeHtml(p.title) + '</div><div class="table-secondary-text">' + p.id + "</div></td>" +
-              "<td>" + App.utils.escapeHtml(p.clientName) + "</td>" +
-              '<td><span class="badge ' + badgeClass(p.status) + '">' + p.status + "</span></td>" +
-              '<td><span class="badge badge-neutral">' + App.utils.escapeHtml(p.signatureStatus) + "</span></td>" +
-              '<td class="text-right tabular-nums" style="font-weight:600;">' + App.utils.formatCurrency(p.value) + "</td>" +
-              '<td class="text-right">' +
-                '<button type="button" class="btn btn-ghost btn-sm" data-scope="' + p.id + '">View Scope</button> ' +
-                (p.status === "Approved" ? '<button type="button" class="btn btn-accent btn-sm" data-conv="' + p.id + '">Convert to Invoice</button>' : "") +
-              "</td>" +
-            "</tr>"
-          );
+        var docs = state.documents || [];
+        var propCount = docs.filter(function (d) { return d.docType === "Proposal"; }).length;
+        var contCount = docs.filter(function (d) { return d.docType === "Contract"; }).length;
+        var signedCount = docs.filter(function (d) { return d.status === "Approved" || d.status === "Signed"; }).length;
+        var draftCount = docs.filter(function (d) { return d.status === "Draft"; }).length;
+
+        document.getElementById("prop-kpis").innerHTML = [
+          { label: "Total Proposals", value: String(propCount) },
+          { label: "Total Contracts", value: String(contCount) },
+          { label: "Approved / Signed", value: String(signedCount) },
+          { label: "Drafts", value: String(draftCount) }
+        ].map(function (k) {
+          return '<article class="kpi-card"><span class="kpi-label">' + k.label + '</span><div class="kpi-value">' + k.value + "</div></article>";
         }).join("");
 
-        document.querySelectorAll("[data-scope]").forEach(function (b) {
-          b.addEventListener("click", function () {
-            var p = db.proposals.find(function (x) { return x.id === b.getAttribute("data-scope"); });
-            if (p) openScopeModal(p);
-          });
+        document.getElementById("letterhead-status-text").textContent = state.letterhead
+          ? ("Active letterhead: " + state.letterhead.originalName + " (Page 1 heading + footer, Page 2+ footer only)")
+          : "Using default Glonetech letterhead. Click Letterhead to upload your 2-page Word (.docx) template.";
+
+        var cnt = (filters.docType ? 1 : 0) + (filters.status ? 1 : 0);
+        document.getElementById("prop-filter-label").textContent = cnt ? "Filter (" + cnt + ")" : "Filter";
+
+        var filtered = docs.filter(function (d) {
+          if (filters.docType && d.docType !== filters.docType) return false;
+          if (filters.status && d.status !== filters.status) return false;
+          return true;
         });
-        document.querySelectorAll("[data-conv]").forEach(function (b) {
+
+        document.getElementById("prop-body").innerHTML = filtered.length
+          ? filtered.map(function (p) {
+              return (
+                "<tr>" +
+                  '<td><div class="table-primary-text">' + App.utils.escapeHtml(p.title) + '</div><div class="table-secondary-text">' + App.utils.escapeHtml(p.id) + "</div></td>" +
+                  '<td><span class="badge ' + (p.docType === "Contract" ? "badge-brand" : "badge-info") + '">' + App.utils.escapeHtml(p.docType) + "</span></td>" +
+                  "<td>" + App.utils.escapeHtml(p.clientName) + "</td>" +
+                  '<td><span class="badge ' + badgeClass(p.status) + '">' + App.utils.escapeHtml(p.status) + "</span></td>" +
+                  '<td><span class="badge badge-neutral">' + App.utils.escapeHtml(p.signatureStatus) + "</span></td>" +
+                  '<td class="text-right tabular-nums" style="font-weight:600;">' + fmtDocMoney(p.value, p.currency) + "</td>" +
+                  '<td class="text-right">' +
+                    '<button type="button" class="btn btn-secondary btn-sm" data-open-doc="' + p.id + '">View / Export</button>' +
+                  "</td>" +
+                "</tr>"
+              );
+            }).join("")
+          : '<tr><td colspan="7" class="empty-state">No documents match this filter.</td></tr>';
+
+        document.querySelectorAll("[data-open-doc]").forEach(function (b) {
           b.addEventListener("click", function () {
-            var p = db.proposals.find(function (x) { return x.id === b.getAttribute("data-conv"); });
-            if (p) convertToInvoice(p);
+            var found = docs.find(function (x) { return x.id === b.getAttribute("data-open-doc"); });
+            if (found) openPreviewModal(found);
           });
         });
       }
 
-      document.getElementById("new-prop-btn").addEventListener("click", function () {
-        var d = App.api.getDbSync();
-        var client = d.clients[0];
-        d.proposals.unshift({
-          id: "PRP-" + Math.floor(400 + Math.random() * 500),
-          title: "Custom Content Sprint",
-          clientId: client.id,
-          clientName: client.name,
-          value: 6500,
-          status: "Draft",
-          signatureStatus: "Not Sent",
-          updatedDate: "2026-12-29",
-          scope: "Includes creative direction, asset production, and two revision rounds."
+      function loadAndRender() {
+        var notice = document.getElementById("prop-notice-mount");
+        notice.innerHTML = "";
+        App.api.getProposalsData().then(function (data) {
+          state.documents = data.documents || [];
+          state.defaultClauses = data.defaultClauses || [];
+          state.contractTypes = data.contractTypes || [];
+          state.letterhead = data.letterhead || null;
+          render();
+        }).catch(function (err) {
+          notice.innerHTML =
+            '<div class="alert alert-warning"><div><strong>Access restricted:</strong> ' +
+            App.utils.escapeHtml(err.message || "Sign in with CRM/Proposals permission.") +
+            ' <a href="index.html" style="font-weight:700;text-decoration:underline;">Sign in</a></div></div>';
         });
-        localStorage.setItem(App.config.storageKey, JSON.stringify(d));
-        App.ui.toast("Draft proposal created.", "success");
+      }
+
+      // Filter popover
+      var fBtn = document.getElementById("prop-filter-btn");
+      var fPop = document.getElementById("prop-filter-popover");
+      fBtn.addEventListener("click", function (e) { e.stopPropagation(); fPop.classList.toggle("open"); });
+      document.addEventListener("click", function (e) { if (!fPop.contains(e.target) && !fBtn.contains(e.target)) fPop.classList.remove("open"); });
+      document.getElementById("pf-apply").addEventListener("click", function () {
+        filters.docType = document.getElementById("pf-type").value;
+        filters.status = document.getElementById("pf-status").value;
+        fPop.classList.remove("open");
+        render();
+      });
+      document.getElementById("pf-clear").addEventListener("click", function () {
+        filters = { docType: "", status: "" };
+        document.getElementById("pf-type").value = "";
+        document.getElementById("pf-status").value = "";
+        fPop.classList.remove("open");
         render();
       });
 
+      document.getElementById("letterhead-btn").addEventListener("click", openLetterheadModal);
+      document.getElementById("new-prop-btn").addEventListener("click", function () { openDocumentFormModal("Proposal", null); });
+      document.getElementById("new-contract-btn").addEventListener("click", function () { openDocumentFormModal("Contract", null); });
       document.querySelectorAll("[data-tpl]").forEach(function (b) {
         b.addEventListener("click", function () {
-          var name = b.getAttribute("data-tpl");
-          var d = App.api.getDbSync();
-          var client = d.clients[0];
-          d.proposals.unshift({
-            id: "PRP-" + Math.floor(400 + Math.random() * 500),
-            title: name,
-            clientId: client.id,
-            clientName: client.name,
-            value: 8000,
-            status: "Draft",
-            signatureStatus: "Not Sent",
-            updatedDate: "2026-12-29",
-            scope: "Created from reusable template: " + name + "."
-          });
-          localStorage.setItem(App.config.storageKey, JSON.stringify(d));
-          App.ui.toast("Created draft from template: " + name, "success");
-          render();
+          var parts = b.getAttribute("data-tpl").split("|");
+          openDocumentFormModal(parts[0], null, { title: parts[1], contractType: parts[2] });
         });
       });
 
-      App.ui.renderShell({ activePage: "proposals", title: "Proposals", onRoleChange: render });
-      render();
+      App.ui.renderShell({ activePage: "proposals", title: "Proposals & Contracts", onRoleChange: loadAndRender });
+      loadAndRender();
     })();
   </script>
 </body>
