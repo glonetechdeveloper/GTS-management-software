@@ -342,6 +342,11 @@
 
     forceSignOut: function (e) {
       if (e && e.preventDefault) e.preventDefault();
+      if (App.ui._idleTimer) {
+        clearInterval(App.ui._idleTimer);
+        App.ui._idleTimer = null;
+      }
+      localStorage.removeItem("glonetech_last_activity");
       if (App.api && typeof App.api.logout === "function") {
         App.api.logout();
       } else {
@@ -351,6 +356,113 @@
         localStorage.removeItem(App.config.activeRoleKey || "glonetech_active_role");
       }
       window.location.replace("index.html");
+    },
+
+    startIdleMonitor: function () {
+      var page = (window.location.pathname.split("/").pop() || "").toLowerCase();
+      if (page === "index.html" || page === "") return;
+      if (!App.ui.isAuthenticated()) return;
+      if (App.ui._idleTimerStarted) return;
+      App.ui._idleTimerStarted = true;
+
+      var IDLE_LIMIT_MS = 5 * 60 * 1000;   // 5 minutes total inactivity
+      var WARN_BEFORE_MS = 60 * 1000;      // Warn 60 seconds before logout (at 4:00)
+      var ACTIVITY_KEY = "glonetech_last_activity";
+      var warningOpen = false;
+      var modalEl = null;
+
+      function getLastActivity() {
+        var stored = parseInt(localStorage.getItem(ACTIVITY_KEY) || "0", 10);
+        return stored > 0 ? stored : Date.now();
+      }
+
+      function touchActivity() {
+        localStorage.setItem(ACTIVITY_KEY, String(Date.now()));
+      }
+
+      function closeWarning() {
+        warningOpen = false;
+        if (modalEl && modalEl.parentNode) {
+          modalEl.parentNode.removeChild(modalEl);
+        }
+        modalEl = null;
+      }
+
+      function showWarning(secondsLeft) {
+        if (!modalEl) {
+          warningOpen = true;
+          modalEl = document.createElement("div");
+          modalEl.id = "idle-warning-modal";
+          modalEl.className = "modal-backdrop";
+          modalEl.style.zIndex = "9999";
+          modalEl.innerHTML =
+            '<div class="modal-dialog" role="alertdialog" aria-modal="true" aria-labelledby="idle-warn-title" style="max-width:420px;">' +
+              '<div class="modal-header">' +
+                '<h2 class="modal-title" id="idle-warn-title">Session Expiring Soon</h2>' +
+              "</div>" +
+              '<div class="modal-body">' +
+                '<p style="margin:0;color:var(--color-text-secondary);line-height:1.5;">' +
+                  'You have been inactive for a while. For your security, you will be automatically signed out in ' +
+                  '<strong id="idle-countdown-sec" class="tabular-nums" style="color:var(--color-text-primary);">' + secondsLeft + '</strong> seconds.' +
+                "</p>" +
+              "</div>" +
+              '<div class="modal-footer">' +
+                '<button type="button" class="btn btn-secondary" id="idle-signout-now-btn">Sign Out Now</button>' +
+                '<button type="button" class="btn btn-primary" id="idle-stay-btn">Stay Signed In</button>' +
+              "</div>" +
+            "</div>";
+          document.body.appendChild(modalEl);
+
+          document.getElementById("idle-stay-btn").addEventListener("click", function () {
+            touchActivity();
+            closeWarning();
+          });
+          document.getElementById("idle-signout-now-btn").addEventListener("click", function () {
+            App.ui.forceSignOut();
+          });
+        }
+        var secEl = document.getElementById("idle-countdown-sec");
+        if (secEl) secEl.textContent = String(Math.max(0, secondsLeft));
+      }
+
+      touchActivity();
+
+      var lastTouchThrottle = 0;
+      function onUserActivity() {
+        if (warningOpen) return; // Require explicit click on "Stay Signed In" once warning is shown
+        var now = Date.now();
+        if (now - lastTouchThrottle < 1000) return;
+        lastTouchThrottle = now;
+        touchActivity();
+      }
+
+      ["mousemove", "mousedown", "keydown", "scroll", "touchstart", "click"].forEach(function (evt) {
+        window.addEventListener(evt, onUserActivity, { passive: true });
+      });
+
+      App.ui._idleTimer = setInterval(function () {
+        if (!App.ui.isAuthenticated()) {
+          clearInterval(App.ui._idleTimer);
+          App.ui._idleTimer = null;
+          return;
+        }
+        var elapsed = Date.now() - getLastActivity();
+        var remainingMs = IDLE_LIMIT_MS - elapsed;
+
+        if (remainingMs <= 0) {
+          closeWarning();
+          App.ui.forceSignOut();
+          return;
+        }
+
+        if (remainingMs <= WARN_BEFORE_MS) {
+          var secs = Math.ceil(remainingMs / 1000);
+          showWarning(secs);
+        } else if (warningOpen) {
+          // Another tab refreshed activity
+          closeWarning();
+        }
+      }, 1000);
     },
 
     renderShell: function (options) {
@@ -634,4 +746,13 @@
   window.addEventListener("pageshow", function () {
     App.ui.requireAuth();
   });
+
+  // Automatically start 5-minute inactivity monitor on all authenticated pages (including Client Portal)
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", function () {
+      App.ui.startIdleMonitor();
+    });
+  } else {
+    App.ui.startIdleMonitor();
+  }
 })();
