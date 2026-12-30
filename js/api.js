@@ -144,26 +144,30 @@
 
     resetPassword: function (currentPassword, newPassword, confirmPassword) {
       if (App.config.useBackendAuth) {
-        var token = localStorage.getItem(App.config.accessTokenKey) || "";
-        return fetch(App.config.apiBaseUrl + "/auth/reset-password/", {
+        return authFetch("/auth/reset-password/", {
           method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "Authorization": "Bearer " + token
-          },
           body: JSON.stringify({
             currentPassword: currentPassword,
             newPassword: newPassword,
             confirmPassword: confirmPassword
           })
         })
-          .then(function (res) { return res.json(); })
-          .then(function (data) {
-            if (!data.ok) {
-              return { ok: false, error: "Could not update password. Verify your temporary password and rules." };
+          .then(function (out) {
+            if (!out.ok || !out.data.ok) {
+              var msg = (out.data && (out.data.error || out.data.detail)) || "Could not update password.";
+              if (out.data && out.data.errors && typeof out.data.errors === "object") {
+                var k = Object.keys(out.data.errors)[0];
+                if (k && out.data.errors[k]) {
+                  msg = Array.isArray(out.data.errors[k]) ? out.data.errors[k][0] : String(out.data.errors[k]);
+                }
+              }
+              return { ok: false, error: msg };
             }
-            localStorage.setItem(App.config.sessionKey, JSON.stringify(data.user));
-            return { ok: true, user: data.user };
+            localStorage.setItem(App.config.sessionKey, JSON.stringify(out.data.user));
+            return { ok: true, user: out.data.user };
+          })
+          .catch(function () {
+            return { ok: false, error: "Could not reach authentication server." };
           });
       }
       var db = loadDb();
