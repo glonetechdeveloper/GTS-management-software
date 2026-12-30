@@ -252,13 +252,18 @@
       }
 
       var cachedTransactions = [];
+      var cachedClients = [];
 
       function loadAndRender() {
         var notice = document.getElementById("finance-notice-mount");
         notice.innerHTML = "";
-        App.api.getFinanceData().then(function (data) {
-          cachedTransactions = data.transactions || [];
-          cachedMonthly = data.monthlyRevenue || [];
+        Promise.all([
+          App.api.getFinanceData(),
+          App.api.getCrmData().catch(function () { return { clients: [] }; })
+        ]).then(function (res) {
+          cachedTransactions = res[0].transactions || [];
+          cachedMonthly = res[0].monthlyRevenue || [];
+          cachedClients = res[1].clients || [];
           renderPage();
         }).catch(function (err) {
           notice.innerHTML =
@@ -269,9 +274,9 @@
       }
 
       function renderPage() {
-        var db = App.api.getDbSync();
-        var txns = cachedTransactions.length ? cachedTransactions : db.transactions;
-        var monthly = cachedMonthly.length ? cachedMonthly : db.monthlyRevenue;
+        var txns = cachedTransactions;
+        var monthly = cachedMonthly;
+        var clients = cachedClients;
         var perms = App.api.getPermissionsForRole(App.api.getActiveRoleName());
         var addBtn = document.getElementById("add-txn-btn");
         addBtn.style.display = perms.can_edit_finance ? "inline-flex" : "none";
@@ -304,7 +309,7 @@
           if (finChart) { finChart.destroy(); finChart = null; }
         }
 
-        document.getElementById("profitability-body").innerHTML = db.clients.length ? db.clients.map(function (c) {
+        document.getElementById("profitability-body").innerHTML = clients.length ? clients.map(function (c) {
           var rev = txns.filter(function (t) { return t.clientId === c.id && t.type === "Inflow"; }).reduce(function (s, t) { return s + Number(t.amount); }, 0) || c.retainerAmount;
           var cost = txns.filter(function (t) { return t.clientId === c.id && t.type === "Outflow"; }).reduce(function (s, t) { return s + Number(t.amount); }, 0) || Math.round(rev * 0.42);
           var margin = Math.round(((rev - cost) / (rev || 1)) * 100);

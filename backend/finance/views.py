@@ -78,3 +78,12 @@ class TransactionDetailView(APIView):
         txn.delete()
         log_audit(request.user, "Transaction Deleted", f"Removed {code}.", module="Finance")
         return Response({"ok": True, "deletedId": code}, status=status.HTTP_200_OK)
+
+
+class MonthlyRevenueClearView(APIView):
+    permission_classes = [CanViewOrEditFinance]
+
+    def delete(self, request):
+        count, _ = MonthlyRevenue.objects.all().delete()
+        log_audit(request.user, "Monthly Revenue Cleared", f"Cleared {count} monthly revenue rows.", module="Finance")
+        return Response({"ok": True, "deletedCount": count}, status=status.HTTP_200_OK)
