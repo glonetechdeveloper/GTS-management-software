@@ -9,12 +9,13 @@ from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenRefreshView
 
-from .models import AuthAuditLog, RolePermission, User
+from .models import AuthAuditLog, Notification, RolePermission, User
 from .permissions import CanCreateUsers, CanViewAuditLogs, IsSuperAdmin
 from .serializers import (
     AuthAuditLogSerializer,
     ForcePasswordResetSerializer,
     LoginSerializer,
+    NotificationSerializer,
     ProvisionUserSerializer,
     RolePermissionSerializer,
     UserSerializer,
@@ -29,6 +30,16 @@ def log_audit(user, action, detail="", module="Auth"):
         module=module,
         detail=detail,
     )
+
+
+def notify_users(users, title, message="", module="System", link=""):
+    objs = [
+        Notification(user=u, title=title, message=message, module=module, link=link)
+        for u in users
+        if u is not None and getattr(u, "is_active", True)
+    ]
+    if objs:
+        Notification.objects.bulk_create(objs)
 
 
 class LoginView(APIView):
@@ -193,3 +204,39 @@ class AuditLogsView(APIView):
     def get(self, request):
         logs = AuthAuditLog.objects.all()[:200]
         return Response({"ok": True, "logs": AuthAuditLogSerializer(logs, many=True).data})
+
+
+class NotificationsListView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        qs = Notification.objects.filter(user=request.user)[:30]
+        unread = Notification.objects.filter(user=request.user, is_read=False).count()
+        return Response(
+            {
+                "ok": True,
+                "notifications": NotificationSerializer(qs, many=True).data,
+                "unreadCount": unread,
+            }
+        )
+
+
+class NotificationsMarkAllReadView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        Notification.objects.filter(user=request.user, is_read=False).update(is_read=True)
+        return Response({"ok": True, "unreadCount": 0})
+
+
+class NotificationMarkReadView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def patch(self, request, notif_id):
+        notif = Notification.objects.filter(pk=notif_id, user=request.user).first()
+        if not notif:
+            return Response({"ok": False, "error": "Notification not found."}, status=status.HTTP_404_NOT_FOUND)
+        notif.is_read = True
+        notif.save(update_fields=["is_read"])
+        unread = Notification.objects.filter(user=request.user, is_read=False).count()
+        return Response({"ok": True, "unreadCount": unread})

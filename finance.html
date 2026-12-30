@@ -304,9 +304,9 @@
           renderChart(monthly);
         } else {
           document.getElementById("fin-best-worst").innerHTML =
-            '<div class="comparison-box"><div class="comparison-tag">Best Month</div><div class="comparison-month">No data yet</div><div class="comparison-amount">' + App.utils.formatCurrency(0) + "</div></div>" +
-            '<div class="comparison-box"><div class="comparison-tag">Lowest Month</div><div class="comparison-month">No data yet</div><div class="comparison-amount">' + App.utils.formatCurrency(0) + "</div></div>";
-          if (finChart) { finChart.destroy(); finChart = null; }
+            '<div class="comparison-box"><div class="comparison-tag">Best Month</div><div class="comparison-month">No transactions yet</div><div class="comparison-amount">' + App.utils.formatCurrency(0) + "</div></div>" +
+            '<div class="comparison-box"><div class="comparison-tag">Lowest Month</div><div class="comparison-month">No transactions yet</div><div class="comparison-amount">' + App.utils.formatCurrency(0) + "</div></div>";
+          renderChart([{ month: "Current", inflow: 0 }]);
         }
 
         document.getElementById("profitability-body").innerHTML = clients.length ? clients.map(function (c) {

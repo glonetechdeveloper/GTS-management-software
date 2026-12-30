@@ -486,6 +486,55 @@
       }
 
       App.ui.bindShellEvents(options);
+
+      // Fetch live notifications from Django backend
+      if (App.config.useBackendAuth && typeof App.api.getNotifications === "function") {
+        App.api.getNotifications().then(function (list) {
+          var popList = document.querySelector("#notif-popover .list-group");
+          var bellBtn = document.getElementById("notif-toggle-btn");
+          if (!popList || !bellBtn) return;
+          var unread = (list || []).filter(function (n) { return !n.read; }).length;
+          var existingBadge = bellBtn.querySelector(".notif-count-badge");
+          if (unread > 0) {
+            if (existingBadge) {
+              existingBadge.textContent = unread;
+            } else {
+              var span = document.createElement("span");
+              span.className = "notif-count-badge";
+              span.textContent = unread;
+              bellBtn.appendChild(span);
+            }
+          } else if (existingBadge) {
+            existingBadge.remove();
+          }
+          popList.innerHTML = (list && list.length)
+            ? list.map(function (n) {
+                var inner =
+                  '<div class="list-item-main">' +
+                    '<div class="list-item-title">' + App.utils.escapeHtml(n.title) + "</div>" +
+                    (n.message ? '<div class="list-item-meta" style="margin-top:2px;">' + App.utils.escapeHtml(n.message) + "</div>" : "") +
+                    '<div class="list-item-meta">' + App.utils.escapeHtml(n.time || "") + "</div>" +
+                  "</div>" +
+                  (n.read ? "" : '<span class="badge badge-brand">New</span>');
+                return '<div class="list-item" style="cursor:' + (n.link ? "pointer" : "default") + ';" data-notif-id="' + App.utils.escapeHtml(n.id || "") + '" data-notif-link="' + App.utils.escapeHtml(n.link || "") + '">' + inner + "</div>";
+              }).join("")
+            : '<div class="list-item"><div class="list-item-meta">No notifications yet.</div></div>';
+
+          popList.querySelectorAll("[data-notif-id]").forEach(function (el) {
+            el.addEventListener("click", function () {
+              var nid = el.getAttribute("data-notif-id");
+              var link = el.getAttribute("data-notif-link");
+              if (nid && typeof App.api.markNotificationRead === "function") {
+                App.api.markNotificationRead(nid).then(function () {
+                  if (link) window.location.href = link;
+                });
+              } else if (link) {
+                window.location.href = link;
+              }
+            });
+          });
+        });
+      }
     },
 
     bindShellEvents: function (options) {

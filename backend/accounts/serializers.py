@@ -2,7 +2,7 @@ from django.contrib.auth import authenticate
 from django.contrib.auth.password_validation import validate_password
 from rest_framework import serializers
 
-from .models import AuthAuditLog, RolePermission, User, UserRole
+from .models import AuthAuditLog, Notification, RolePermission, User, UserRole
 
 
 class UserSerializer(serializers.ModelSerializer):
@@ -114,3 +114,12 @@ class AuthAuditLogSerializer(serializers.ModelSerializer):
     class Meta:
         model = AuthAuditLog
         fields = ["id", "timestamp", "user", "action", "module", "detail"]
+
+
+class NotificationSerializer(serializers.ModelSerializer):
+    read = serializers.BooleanField(source="is_read")
+    time = serializers.DateTimeField(source="created_at", format="%b %d, %H:%M")
+
+    class Meta:
+        model = Notification
+        fields = ["id", "title", "message", "module", "link", "read", "time"]

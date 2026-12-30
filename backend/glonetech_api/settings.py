@@ -45,6 +45,7 @@ INSTALLED_APPS = [
     "proposals",
     "dam",
     "storyboards",
+    "portal",
 ]
 
 MIDDLEWARE = [

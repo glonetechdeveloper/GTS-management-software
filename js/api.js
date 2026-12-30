@@ -382,14 +382,69 @@
     },
 
     getNotifications: function () {
+      if (App.config.useBackendAuth && localStorage.getItem(App.config.accessTokenKey)) {
+        return authFetch("/auth/notifications/", { method: "GET" }).then(function (out) {
+          if (!out.ok || !out.data.ok) return [];
+          var db = loadDb();
+          db.notifications = out.data.notifications || [];
+          saveDb(db);
+          return db.notifications;
+        }).catch(function () {
+          return loadDb().notifications || [];
+        });
+      }
       return resolve(loadDb().notifications);
     },
 
     markNotificationsRead: function () {
+      if (App.config.useBackendAuth && localStorage.getItem(App.config.accessTokenKey)) {
+        return authFetch("/auth/notifications/mark-read/", { method: "POST" }).then(function () {
+          var db = loadDb();
+          (db.notifications || []).forEach(function (n) { n.read = true; });
+          saveDb(db);
+          return db.notifications;
+        });
+      }
       var db = loadDb();
       db.notifications.forEach(function (n) { n.read = true; });
       saveDb(db);
       return resolve(db.notifications);
+    },
+
+    markNotificationRead: function (id) {
+      if (App.config.useBackendAuth && localStorage.getItem(App.config.accessTokenKey)) {
+        return authFetch("/auth/notifications/" + encodeURIComponent(id) + "/read/", { method: "PATCH" });
+      }
+      return resolve({ ok: true });
+    },
+
+    /* Client Portal (live Django PostgreSQL API) */
+    getPortalData: function (clientId) {
+      var q = clientId ? ("?clientId=" + encodeURIComponent(clientId)) : "";
+      if (App.config.useBackendAuth) {
+        return authFetch("/portal/" + q, { method: "GET" }).then(function (out) {
+          if (!out.ok || !out.data.ok) {
+            throw new Error((out.data && (out.data.error || out.data.detail)) || "Could not load portal data.");
+          }
+          return out.data;
+        });
+      }
+      return resolve({ client: null, deliverables: [], assets: [], invoices: [], availableClients: [] });
+    },
+
+    respondPortalDeliverable: function (taskCode, action, comment) {
+      if (App.config.useBackendAuth) {
+        return authFetch("/portal/deliverables/" + encodeURIComponent(taskCode) + "/respond/", {
+          method: "POST",
+          body: JSON.stringify({ action: action, comment: comment || "" })
+        }).then(function (out) {
+          if (!out.ok || !out.data.ok) {
+            throw new Error((out.data && (out.data.error || out.data.detail)) || "Could not submit response.");
+          }
+          return out.data.task;
+        });
+      }
+      return resolve({ ok: true });
     },
 
     /* Finance (uses live Django PostgreSQL API when useBackendAuth is true) */

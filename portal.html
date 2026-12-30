@@ -19,6 +19,9 @@
         <img src="assets/logow4.png" alt="Glonetech Solutions" class="portal-logo-img brand-logo-img">
       </a>
       <div style="display:flex;align-items:center;gap:8px;">
+        <div id="portal-client-picker-wrap" class="role-switcher-wrap" style="display:none;" title="Select client portal view">
+          <select id="portal-client-select" class="role-switcher-select" aria-label="Select Client"></select>
+        </div>
         <div class="role-switcher-wrap" title="Switch display currency">
           <select id="portal-currency-select" class="role-switcher-select" aria-label="Currency"></select>
         </div>
@@ -30,7 +33,7 @@
     <main class="page-content" style="max-width:1120px;">
       <div class="page-header">
         <div class="page-title-group">
-          <h1 class="page-title" id="portal-title">Northstar Coffee Co. Portal</h1>
+          <h1 class="page-title" id="portal-title">Client Portal</h1>
           <p class="page-subtitle">Review deliverables awaiting approval, access final exports, and view your invoices.</p>
         </div>
       </div>
@@ -65,21 +68,85 @@
       var so = document.getElementById("portal-sign-out");
       if (so) so.addEventListener("click", App.ui.forceSignOut);
       App.ui.mountThemeToggle("portal-theme-btn");
-      App.ui.mountCurrencySelect("portal-currency-select", function () { render(); });
-      var CLIENT_ID = "CLI-01";
 
-      function render() {
-        var db = App.api.getDbSync();
-        var client = db.clients.find(function (c) { return c.id === CLIENT_ID; }) || db.clients[0];
+      var selectedClientId = "";
+      var cachedData = null;
+
+      function calcInvoiceTotal(inv) {
+        var sub = (inv.items || []).reduce(function (s, it) { return s + Number(it.qty || 1) * Number(it.rate || 0); }, 0);
+        var disc = Number(inv.discount || 0);
+        var tax = (sub - disc) * (Number(inv.taxRate || 0) / 100);
+        return Math.max(0, sub - disc + tax);
+      }
+
+      function fmtInvoiceMoney(amount, code) {
+        return (code || "USD") + " " + Math.round(Number(amount || 0)).toLocaleString("en-US");
+      }
+
+      function openRespondModal(task, action) {
+        var isApprove = action === "approve";
+        var root = document.getElementById("modal-root");
+        root.innerHTML =
+          '<div class="modal-backdrop"><div class="modal-dialog">' +
+            '<div class="modal-header"><h2 class="modal-title">' + (isApprove ? "Approve Deliverable" : "Request Revisions") + '</h2><button type="button" class="icon-btn" id="pr-close">' + App.ui.icon("x") + "</button></div>" +
+            '<form id="pr-form"><div class="modal-body stack-md">' +
+              '<div style="font-weight:600;">' + App.utils.escapeHtml(task.title) + "</div>" +
+              '<div class="form-group" style="margin-bottom:0;">' +
+                '<label class="form-label">' + (isApprove ? "Approval Note (Optional)" : "Describe Requested Changes") + "</label>" +
+                '<textarea id="pr-comment" class="form-control" rows="3" ' + (isApprove ? "" : "required") + ' placeholder="' + (isApprove ? "Any final feedback for the team" : "Please specify what should be adjusted") + '"></textarea>' +
+              "</div>" +
+            '</div><div class="modal-footer"><button type="button" class="btn btn-secondary" id="pr-cancel">Cancel</button><button type="submit" class="btn ' + (isApprove ? "btn-accent" : "btn-primary") + '">' + (isApprove ? "Confirm Approval" : "Send Revision Request") + "</button></div></form>" +
+          "</div></div>";
+        function close() { root.innerHTML = ""; }
+        document.getElementById("pr-close").addEventListener("click", close);
+        document.getElementById("pr-cancel").addEventListener("click", close);
+        document.getElementById("pr-form").addEventListener("submit", function (e) {
+          e.preventDefault();
+          var comment = document.getElementById("pr-comment").value.trim();
+          App.api.respondPortalDeliverable(task.id, action, comment).then(function () {
+            close();
+            App.ui.toast(isApprove ? "Deliverable approved. The team has been notified." : "Revision request sent to the team.", "success");
+            loadAndRender();
+          }).catch(function (err) {
+            App.ui.toast(err.message || "Could not submit response.", "danger");
+          });
+        });
+      }
+
+      function renderData(data) {
+        var client = data.client;
+        var delivs = data.deliverables || [];
+        var assets = data.assets || [];
+        var invs = data.invoices || [];
+        var pickerWrap = document.getElementById("portal-client-picker-wrap");
+        var picker = document.getElementById("portal-client-select");
+
+        if (data.availableClients && data.availableClients.length) {
+          pickerWrap.style.display = "flex";
+          picker.innerHTML = data.availableClients.map(function (c) {
+            var cid = c.id || c.code;
+            return '<option value="' + cid + '"' + ((client && client.id === cid) ? " selected" : "") + ">" + App.utils.escapeHtml(c.name) + "</option>";
+          }).join("");
+        } else {
+          pickerWrap.style.display = "none";
+        }
+
+        if (!client) {
+          document.getElementById("portal-title").textContent = "Client Portal";
+          document.getElementById("portal-deliverables").innerHTML = '<div class="empty-state">No client profile is linked yet. Add a client in CRM and link this user account.</div>';
+          document.getElementById("portal-assets").innerHTML = '<div class="empty-state">No files available yet.</div>';
+          document.getElementById("portal-invoices").innerHTML = '<div class="empty-state">No invoices available yet.</div>';
+          return;
+        }
+
         document.getElementById("portal-title").textContent = client.name + " Portal";
 
-        var delivs = db.tasks.filter(function (t) { return t.clientId === client.id && (t.status === "Client Review" || t.status === "Approved"); });
         document.getElementById("portal-deliverables").innerHTML = delivs.length ? delivs.map(function (t) {
           return (
             '<div class="list-item">' +
-              '<div class="list-item-main"><div class="list-item-title">' + App.utils.escapeHtml(t.title) + '</div><div class="list-item-meta">Due ' + App.utils.formatDate(t.dueDate) + "</div></div>" +
+              '<div class="list-item-main"><div class="list-item-title">' + App.utils.escapeHtml(t.title) + '</div><div class="list-item-meta">Due ' + App.utils.formatDate(t.dueDate || "N/A") + "</div></div>" +
               '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">' +
-                '<span class="badge ' + (t.status === "Approved" ? "badge-success" : "badge-brand") + '">' + t.status + "</span>" +
+                '<span class="badge ' + (t.status === "Approved" ? "badge-success" : "badge-brand") + '">' + App.utils.escapeHtml(t.status) + "</span>" +
                 (t.status === "Client Review"
                   ? '<button type="button" class="btn btn-accent btn-sm" data-approve="' + t.id + '">Approve</button> <button type="button" class="btn btn-secondary btn-sm" data-rev="' + t.id + '">Request Revisions</button>'
                   : "") +
@@ -88,36 +155,47 @@
           );
         }).join("") : '<div class="empty-state">No deliverables awaiting approval right now.</div>';
 
-        var assets = db.assets.filter(function (a) { return a.clientId === client.id; });
-        document.getElementById("portal-assets").innerHTML = assets.map(function (a) {
-          return '<div class="list-item"><div class="list-item-main"><div class="list-item-title">' + App.utils.escapeHtml(a.title) + '</div><div class="list-item-meta">' + a.format + " | " + a.version + '</div></div><a href="' + App.utils.escapeHtml(a.url) + '" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">Download</a></div>';
-        }).join("");
+        document.getElementById("portal-assets").innerHTML = assets.length ? assets.map(function (a) {
+          return '<div class="list-item"><div class="list-item-main"><div class="list-item-title">' + App.utils.escapeHtml(a.title) + '</div><div class="list-item-meta">' + App.utils.escapeHtml(a.format) + " | " + App.utils.escapeHtml(a.version) + '</div></div><a href="' + App.utils.escapeHtml(a.url) + '" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">Download</a></div>';
+        }).join("") : '<div class="empty-state">No final files shared yet.</div>';
 
-        var invs = db.invoices.filter(function (i) { return i.clientId === client.id; });
-        document.getElementById("portal-invoices").innerHTML = invs.map(function (i) {
-          var total = i.items.reduce(function (s, it) { return s + it.qty * it.rate; }, 0);
-          return '<div class="list-item"><div class="list-item-main"><div class="list-item-title">' + i.id + '</div><div class="list-item-meta">Due ' + App.utils.formatDate(i.dueDate) + " | " + App.utils.formatCurrency(total) + '</div></div><span class="badge ' + (i.status === "Paid" ? "badge-success" : "badge-warning") + '">' + i.status + "</span></div>";
-        }).join("");
+        document.getElementById("portal-invoices").innerHTML = invs.length ? invs.map(function (i) {
+          return '<div class="list-item"><div class="list-item-main"><div class="list-item-title tabular-nums">' + App.utils.escapeHtml(i.id) + '</div><div class="list-item-meta">Due ' + App.utils.formatDate(i.dueDate || "N/A") + " | " + fmtInvoiceMoney(calcInvoiceTotal(i), i.currency) + '</div></div><span class="badge ' + (i.status === "Paid" ? "badge-success" : (i.status === "Overdue" ? "badge-danger" : "badge-warning")) + '">' + App.utils.escapeHtml(i.status) + "</span></div>";
+        }).join("") : '<div class="empty-state">No invoices issued yet.</div>';
 
         document.querySelectorAll("[data-approve]").forEach(function (b) {
           b.addEventListener("click", function () {
-            App.api.updateTaskStatus(b.getAttribute("data-approve"), "Approved").then(function () {
-              App.ui.toast("Deliverable approved. Thank you!", "success");
-              render();
-            });
+            var task = delivs.find(function (x) { return x.id === b.getAttribute("data-approve"); });
+            if (task) openRespondModal(task, "approve");
           });
         });
         document.querySelectorAll("[data-rev]").forEach(function (b) {
           b.addEventListener("click", function () {
-            App.api.updateTaskStatus(b.getAttribute("data-rev"), "In Progress").then(function () {
-              App.ui.toast("Revision request sent to the production team.", "info");
-              render();
-            });
+            var task = delivs.find(function (x) { return x.id === b.getAttribute("data-rev"); });
+            if (task) openRespondModal(task, "revisions");
           });
         });
       }
 
-      render();
+      function loadAndRender() {
+        App.api.getPortalData(selectedClientId).then(function (data) {
+          cachedData = data;
+          renderData(data);
+        }).catch(function (err) {
+          App.ui.toast(err.message || "Could not load portal.", "danger");
+        });
+      }
+
+      document.getElementById("portal-client-select").addEventListener("change", function () {
+        selectedClientId = this.value;
+        loadAndRender();
+      });
+
+      App.ui.mountCurrencySelect("portal-currency-select", function () {
+        if (cachedData) renderData(cachedData);
+      });
+
+      loadAndRender();
     })();
   </script>
 </body>

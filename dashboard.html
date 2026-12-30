@@ -304,10 +304,12 @@
               "</div>";
             renderChart(monthly);
           } else {
-            document.getElementById("best-worst-mount").innerHTML =
-              '<div class="comparison-box"><div class="comparison-tag">Best Month</div><div class="comparison-month">No data yet</div><div class="comparison-amount">' + App.utils.formatCurrency(0) + "</div></div>" +
-              '<div class="comparison-box"><div class="comparison-tag">Lowest Month</div><div class="comparison-month">No data yet</div><div class="comparison-amount">' + App.utils.formatCurrency(0) + "</div></div>";
+            var dashCanvas = document.getElementById("dashboard-revenue-chart");
             if (revenueChart) { revenueChart.destroy(); revenueChart = null; }
+            document.getElementById("best-worst-mount").innerHTML =
+              '<div class="comparison-box"><div class="comparison-tag">Best Month</div><div class="comparison-month">No transactions yet</div><div class="comparison-amount">' + App.utils.formatCurrency(0) + "</div></div>" +
+              '<div class="comparison-box"><div class="comparison-tag">Lowest Month</div><div class="comparison-month">No transactions yet</div><div class="comparison-amount">' + App.utils.formatCurrency(0) + "</div></div>";
+            renderChart([{ month: "Current", inflow: 0 }]);
           }
 
           var ispScore = Math.min(100, Math.round((decInflow / (decOutflow || 1)) * 42));

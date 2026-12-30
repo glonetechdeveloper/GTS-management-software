@@ -1,3 +1,6 @@
+from collections import defaultdict
+from datetime import date
+
 from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -6,6 +9,33 @@ from accounts.views import log_audit
 from .models import MonthlyRevenue, Transaction
 from .permissions import CanViewOrEditFinance
 from .serializers import MonthlyRevenueSerializer, TransactionSerializer
+
+
+def compute_monthly_revenue():
+    """Aggregate real Inflow and Outflow per calendar month directly from Transaction rows."""
+    buckets = defaultdict(lambda: {"inflow": 0.0, "outflow": 0.0})
+    for txn in Transaction.objects.all():
+        key = (txn.date.year, txn.date.month)
+        if txn.type == "Inflow":
+            buckets[key]["inflow"] += float(txn.amount or 0)
+        else:
+            buckets[key]["outflow"] += float(txn.amount or 0)
+
+    if buckets:
+        rows = []
+        for year, month in sorted(buckets.keys()):
+            label = date(year, month, 1).strftime("%b %Y")
+            rows.append(
+                {
+                    "month": label,
+                    "inflow": round(buckets[(year, month)]["inflow"], 2),
+                    "outflow": round(buckets[(year, month)]["outflow"], 2),
+                }
+            )
+        return rows
+
+    # Fallback only if manual MonthlyRevenue records exist
+    return MonthlyRevenueSerializer(MonthlyRevenue.objects.all(), many=True).data
 
 
 class TransactionListCreateView(APIView):
@@ -31,7 +61,7 @@ class TransactionListCreateView(APIView):
             {
                 "ok": True,
                 "transactions": TransactionSerializer(qs, many=True).data,
-                "monthlyRevenue": MonthlyRevenueSerializer(MonthlyRevenue.objects.all(), many=True).data,
+                "monthlyRevenue": compute_monthly_revenue(),
             },
             status=status.HTTP_200_OK,
         )

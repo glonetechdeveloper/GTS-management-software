@@ -113,3 +113,19 @@ class AuthAuditLog(models.Model):
 
     def __str__(self):
         return f"[{self.module}] {self.action} by {self.actor_label}"
+
+
+class Notification(models.Model):
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="notifications")
+    title = models.CharField(max_length=220)
+    message = models.TextField(blank=True, default="")
+    module = models.CharField(max_length=60, default="System")
+    link = models.CharField(max_length=160, blank=True, default="")
+    is_read = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+
+    def __str__(self):
+        return f"{self.title} -> {self.user.email}"

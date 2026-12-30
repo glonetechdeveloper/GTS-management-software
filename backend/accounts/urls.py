@@ -6,6 +6,9 @@ from .views import (
     LoginView,
     LogoutView,
     MeView,
+    NotificationMarkReadView,
+    NotificationsListView,
+    NotificationsMarkAllReadView,
     RefreshView,
     RolePermissionsView,
     UserDetailView,
@@ -24,4 +27,7 @@ urlpatterns = [
     path("users/<int:user_id>/reset/", UserResetView.as_view(), name="auth-user-reset"),
     path("permissions/", RolePermissionsView.as_view(), name="auth-permissions"),
     path("audit-logs/", AuditLogsView.as_view(), name="auth-audit-logs"),
+    path("notifications/", NotificationsListView.as_view(), name="auth-notifications"),
+    path("notifications/mark-read/", NotificationsMarkAllReadView.as_view(), name="auth-notifications-mark-read"),
+    path("notifications/<int:notif_id>/read/", NotificationMarkReadView.as_view(), name="auth-notification-read"),
 ]

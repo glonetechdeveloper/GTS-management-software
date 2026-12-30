@@ -18,4 +18,5 @@ urlpatterns = [
     path("api/proposals/", include("proposals.urls")),
     path("api/assets/", include("dam.urls")),
     path("api/storyboards/", include("storyboards.urls")),
+    path("api/portal/", include("portal.urls")),
 ]
