@@ -425,10 +425,6 @@
                 '<div class="sidebar-user-role">' + App.utils.escapeHtml(activeRole) + "</div>" +
               "</div>" +
             "</div>" +
-            '<button type="button" id="reset-demo-btn" class="btn btn-secondary btn-sm sidebar-reset-btn" title="Reset Demo Data">' +
-              ICONS["rotate-ccw"] +
-              '<span class="sidebar-reset-label">Reset Demo Data</span>' +
-            "</button>" +
             '<a href="index.html" id="sign-out-link" class="btn btn-ghost btn-sm sidebar-reset-btn" title="Sign Out">' +
               ICONS["log-out"] +
               '<span class="sidebar-reset-label">Sign Out</span>' +
@@ -457,15 +453,9 @@
             "</nav>" +
           "</div>" +
           '<div class="topbar-right">' +
-            '<div class="role-switcher-wrap" title="Switch display currency with automatic conversion (mock rates)">' +
+            '<div class="role-switcher-wrap" title="Switch display currency with automatic conversion">' +
               '<select id="topbar-currency-select" data-currency-select="true" class="role-switcher-select" aria-label="Currency">' +
                 curOptionsHtml +
-              "</select>" +
-            "</div>" +
-            '<div class="role-switcher-wrap" title="Frontend demo preview only. Production permissions are enforced by Django.">' +
-              '<label for="preview-role-select" class="role-switcher-label">UI Preview Mode:</label>' +
-              '<select id="preview-role-select" class="role-switcher-select" aria-label="UI Preview Mode: Switch Role">' +
-                roleOptionsHtml +
               "</select>" +
             "</div>" +
             '<button type="button" id="topbar-theme-toggle" class="icon-btn icon-btn-bordered" data-theme-toggle="true" aria-label="' + (theme === "dark" ? "Switch to light mode" : "Switch to dark mode") + '" title="' + (theme === "dark" ? "Switch to light mode" : "Switch to dark mode") + '">' +
@@ -580,26 +570,6 @@
           App.api.markNotificationsRead().then(function () {
             App.ui.toast("All notifications marked as read.", "success");
             App.ui.renderShell(options);
-          });
-        });
-      }
-
-      var resetBtn = document.getElementById("reset-demo-btn");
-      if (resetBtn) {
-        resetBtn.addEventListener("click", function () {
-          App.ui.confirm({
-            title: "Reset Demo Data",
-            message: "This restores all mock clients, transactions, invoices, tasks, and permissions back to their initial defaults.",
-            confirmLabel: "Reset Data",
-            danger: true
-          }).then(function (confirmed) {
-            if (!confirmed) return;
-            App.api.resetDemoData().then(function () {
-              App.ui.toast("Demo data has been restored.", "success");
-              setTimeout(function () {
-                window.location.reload();
-              }, 350);
-            });
           });
         });
       }

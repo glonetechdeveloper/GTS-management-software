@@ -215,6 +215,8 @@
     },
 
     getActiveRoleName: function () {
+      var session = App.api.getSessionUser();
+      if (session && session.role) return session.role;
       return localStorage.getItem(App.config.activeRoleKey) || "Super Admin";
     },
 
