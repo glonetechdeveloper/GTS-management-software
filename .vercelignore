@@ -1,0 +1,7 @@
+# Vercel ignores the Django backend folder so only the static frontend is published.
+backend/
+.git/
+.venv/
+__pycache__/
+*.pyc
+.env
