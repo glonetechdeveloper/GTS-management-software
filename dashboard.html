@@ -287,23 +287,28 @@
             );
           }).join("");
 
-          var monthly = db.monthlyRevenue;
-          var best = monthly.reduce(function (a, b) { return b.inflow > a.inflow ? b : a; });
-          var worst = monthly.reduce(function (a, b) { return b.inflow < a.inflow ? b : a; });
-
-          document.getElementById("best-worst-mount").innerHTML =
-            '<div class="comparison-box best">' +
-              '<div class="comparison-tag">Best Month</div>' +
-              '<div class="comparison-month">' + App.utils.escapeHtml(best.month) + "</div>" +
-              '<div class="comparison-amount">' + App.utils.formatCurrency(best.inflow) + "</div>" +
-            "</div>" +
-            '<div class="comparison-box worst">' +
-              '<div class="comparison-tag">Lowest Month</div>' +
-              '<div class="comparison-month">' + App.utils.escapeHtml(worst.month) + "</div>" +
-              '<div class="comparison-amount">' + App.utils.formatCurrency(worst.inflow) + "</div>" +
-            "</div>";
-
-          renderChart(monthly);
+          var monthly = db.monthlyRevenue || [];
+          if (monthly.length) {
+            var best = monthly.reduce(function (a, b) { return b.inflow > a.inflow ? b : a; });
+            var worst = monthly.reduce(function (a, b) { return b.inflow < a.inflow ? b : a; });
+            document.getElementById("best-worst-mount").innerHTML =
+              '<div class="comparison-box best">' +
+                '<div class="comparison-tag">Best Month</div>' +
+                '<div class="comparison-month">' + App.utils.escapeHtml(best.month) + "</div>" +
+                '<div class="comparison-amount">' + App.utils.formatCurrency(best.inflow) + "</div>" +
+              "</div>" +
+              '<div class="comparison-box worst">' +
+                '<div class="comparison-tag">Lowest Month</div>' +
+                '<div class="comparison-month">' + App.utils.escapeHtml(worst.month) + "</div>" +
+                '<div class="comparison-amount">' + App.utils.formatCurrency(worst.inflow) + "</div>" +
+              "</div>";
+            renderChart(monthly);
+          } else {
+            document.getElementById("best-worst-mount").innerHTML =
+              '<div class="comparison-box"><div class="comparison-tag">Best Month</div><div class="comparison-month">No data yet</div><div class="comparison-amount">' + App.utils.formatCurrency(0) + "</div></div>" +
+              '<div class="comparison-box"><div class="comparison-tag">Lowest Month</div><div class="comparison-month">No data yet</div><div class="comparison-amount">' + App.utils.formatCurrency(0) + "</div></div>";
+            if (revenueChart) { revenueChart.destroy(); revenueChart = null; }
+          }
 
           var ispScore = Math.min(100, Math.round((decInflow / (decOutflow || 1)) * 42));
           var lospScore = Math.round((overdueInvoices / (db.invoices.length || 1)) * 100);

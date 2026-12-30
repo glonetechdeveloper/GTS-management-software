@@ -100,6 +100,15 @@ class ClientDetailView(APIView):
         log_audit(request.user, "Client Updated", f"Updated client {client.name}.", module="CRM")
         return Response({"ok": True, "client": ClientSerializer(client).data})
 
+    def delete(self, request, code):
+        client = Client.objects.filter(code=code).first()
+        if not client:
+            return Response({"ok": False, "error": "Client not found."}, status=status.HTTP_404_NOT_FOUND)
+        name = client.name
+        client.delete()
+        log_audit(request.user, "Client Deleted", f"Deleted client {name} ({code}).", module="CRM")
+        return Response({"ok": True, "deletedId": code})
+
 
 class ClientNoteCreateView(APIView):
     permission_classes = [CanManageCRM]

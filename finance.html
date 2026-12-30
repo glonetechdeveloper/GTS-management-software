@@ -297,14 +297,19 @@
             '<div class="comparison-box best"><div class="comparison-tag">Best Month</div><div class="comparison-month">' + best.month + '</div><div class="comparison-amount">' + App.utils.formatCurrency(best.inflow) + "</div></div>" +
             '<div class="comparison-box worst"><div class="comparison-tag">Lowest Month</div><div class="comparison-month">' + worst.month + '</div><div class="comparison-amount">' + App.utils.formatCurrency(worst.inflow) + "</div></div>";
           renderChart(monthly);
+        } else {
+          document.getElementById("fin-best-worst").innerHTML =
+            '<div class="comparison-box"><div class="comparison-tag">Best Month</div><div class="comparison-month">No data yet</div><div class="comparison-amount">' + App.utils.formatCurrency(0) + "</div></div>" +
+            '<div class="comparison-box"><div class="comparison-tag">Lowest Month</div><div class="comparison-month">No data yet</div><div class="comparison-amount">' + App.utils.formatCurrency(0) + "</div></div>";
+          if (finChart) { finChart.destroy(); finChart = null; }
         }
 
-        document.getElementById("profitability-body").innerHTML = db.clients.map(function (c) {
+        document.getElementById("profitability-body").innerHTML = db.clients.length ? db.clients.map(function (c) {
           var rev = txns.filter(function (t) { return t.clientId === c.id && t.type === "Inflow"; }).reduce(function (s, t) { return s + Number(t.amount); }, 0) || c.retainerAmount;
           var cost = txns.filter(function (t) { return t.clientId === c.id && t.type === "Outflow"; }).reduce(function (s, t) { return s + Number(t.amount); }, 0) || Math.round(rev * 0.42);
           var margin = Math.round(((rev - cost) / (rev || 1)) * 100);
           return '<tr><td class="table-primary-text">' + App.utils.escapeHtml(c.name) + '</td><td class="text-right tabular-nums">' + App.utils.formatCurrency(rev) + '</td><td class="text-right"><span class="badge ' + (margin >= 50 ? "badge-success" : "badge-warning") + '">' + margin + "%</span></td></tr>";
-        }).join("");
+        }).join("") : '<tr><td colspan="3" class="empty-state">No client profitability data yet.</td></tr>';
 
         var q = document.getElementById("txn-search").value.toLowerCase();
         var typeF = document.getElementById("txn-type-filter").value;
