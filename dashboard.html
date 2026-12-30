@@ -26,6 +26,7 @@
             <p class="page-subtitle" id="dashboard-subtitle">Operational summary for December 2026 across finance, retainers, and delivery.</p>
           </div>
           <div class="page-actions" id="dashboard-actions">
+            <button type="button" id="dashboard-balance-toggle" data-balance-toggle="true" class="btn btn-secondary"></button>
             <a href="invoices.html" class="btn btn-secondary">New Invoice</a>
             <a href="projects.html" class="btn btn-primary">View Project Board</a>
           </div>
@@ -171,7 +172,7 @@
                 padding: 10,
                 callbacks: {
                   label: function (ctx) {
-                    return "Inflow: " + App.utils.formatCurrency(ctx.parsed.y);
+                    return "Inflow: " + App.utils.formatBalance(ctx.parsed.y);
                   }
                 }
               }
@@ -189,7 +190,7 @@
                   color: tickColor,
                   font: { family: "Public Sans, sans-serif", size: 12 },
                   callback: function (value) {
-                    return App.utils.formatCurrencyShort(value);
+                    return App.utils.isBalancesVisible() ? App.utils.formatCurrencyShort(value) : "•••";
                   }
                 }
               }
@@ -247,8 +248,12 @@
           subtitle.textContent = "Viewing workspace as " + role + ". Operational summary for December 2026.";
 
           actions.innerHTML =
+            (perms.can_view_finance ? '<button type="button" id="dashboard-balance-toggle" data-balance-toggle="true" class="btn btn-secondary"></button>' : "") +
             (perms.can_manage_invoices ? '<a href="invoices.html" class="btn btn-secondary">New Invoice</a>' : "") +
             '<a href="projects.html" class="btn btn-primary">View Project Board</a>';
+          if (perms.can_view_finance) {
+            App.ui.mountBalanceToggle("dashboard-balance-toggle", renderDashboard);
+          }
 
           if (revenueLink) revenueLink.style.display = perms.can_view_finance ? "inline-flex" : "none";
           if (auditLink) auditLink.style.display = perms.can_view_audit_logs ? "inline-flex" : "none";
@@ -263,9 +268,9 @@
           var cards = [];
           if (perms.can_view_finance) {
             cards.push(
-              { label: "Monthly Inflow", value: App.utils.formatCurrency(decInflow), icon: "trending-up", meta: '<span class="badge badge-success">+6.2%</span> vs last quarter avg' },
-              { label: "Monthly Outflow", value: App.utils.formatCurrency(decOutflow), icon: "trending-down", meta: "Payroll, production, and tools" },
-              { label: "Net Profit", value: App.utils.formatCurrency(netProfit), icon: "wallet", meta: '<span class="badge badge-brand">' + Math.round((netProfit / (decInflow || 1)) * 100) + "% margin</span> current month" }
+              { label: "Monthly Inflow", value: App.utils.formatBalance(decInflow), icon: "trending-up", meta: '<span class="badge badge-success">+6.2%</span> vs last quarter avg' },
+              { label: "Monthly Outflow", value: App.utils.formatBalance(decOutflow), icon: "trending-down", meta: "Payroll, production, and tools" },
+              { label: "Net Profit", value: App.utils.formatBalance(netProfit), icon: "wallet", meta: '<span class="badge badge-brand">' + Math.round((netProfit / (decInflow || 1)) * 100) + "% margin</span> current month" }
             );
           }
           cards.push(
@@ -295,20 +300,20 @@
               '<div class="comparison-box best">' +
                 '<div class="comparison-tag">Best Month</div>' +
                 '<div class="comparison-month">' + App.utils.escapeHtml(best.month) + "</div>" +
-                '<div class="comparison-amount">' + App.utils.formatCurrency(best.inflow) + "</div>" +
+                '<div class="comparison-amount">' + App.utils.formatBalance(best.inflow) + "</div>" +
               "</div>" +
               '<div class="comparison-box worst">' +
                 '<div class="comparison-tag">Lowest Month</div>' +
                 '<div class="comparison-month">' + App.utils.escapeHtml(worst.month) + "</div>" +
-                '<div class="comparison-amount">' + App.utils.formatCurrency(worst.inflow) + "</div>" +
+                '<div class="comparison-amount">' + App.utils.formatBalance(worst.inflow) + "</div>" +
               "</div>";
             renderChart(monthly);
           } else {
             var dashCanvas = document.getElementById("dashboard-revenue-chart");
             if (revenueChart) { revenueChart.destroy(); revenueChart = null; }
             document.getElementById("best-worst-mount").innerHTML =
-              '<div class="comparison-box"><div class="comparison-tag">Best Month</div><div class="comparison-month">No transactions yet</div><div class="comparison-amount">' + App.utils.formatCurrency(0) + "</div></div>" +
-              '<div class="comparison-box"><div class="comparison-tag">Lowest Month</div><div class="comparison-month">No transactions yet</div><div class="comparison-amount">' + App.utils.formatCurrency(0) + "</div></div>";
+              '<div class="comparison-box"><div class="comparison-tag">Best Month</div><div class="comparison-month">No transactions yet</div><div class="comparison-amount">' + App.utils.formatBalance(0) + "</div></div>" +
+              '<div class="comparison-box"><div class="comparison-tag">Lowest Month</div><div class="comparison-month">No transactions yet</div><div class="comparison-amount">' + App.utils.formatBalance(0) + "</div></div>";
             renderChart([{ month: "Current", inflow: 0 }]);
           }
 
@@ -356,7 +361,7 @@
           var renewals = db.clients.slice(0, 2).map(function (c) {
             return {
               title: c.name + " retainer renewal",
-              meta: App.utils.formatCurrency(c.retainerAmount) + " monthly, renews " + App.utils.formatDate(c.renewalDate),
+              meta: App.utils.formatBalance(c.retainerAmount) + " monthly, renews " + App.utils.formatDate(c.renewalDate),
               badge: "Renewal",
               badgeClass: "badge-warning"
             };

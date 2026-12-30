@@ -80,6 +80,7 @@ class RolePermission(models.Model):
     can_manage_dam = models.BooleanField(default=False)
     can_create_users = models.BooleanField(default=False)
     can_view_audit_logs = models.BooleanField(default=False)
+    can_manage_calendar = models.BooleanField(default=False)
 
     def as_dict(self):
         return {
@@ -94,6 +95,7 @@ class RolePermission(models.Model):
             "can_manage_dam": self.can_manage_dam,
             "can_create_users": self.can_create_users,
             "can_view_audit_logs": self.can_view_audit_logs,
+            "can_manage_calendar": self.can_manage_calendar,
         }
 
     def __str__(self):

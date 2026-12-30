@@ -11,6 +11,64 @@
   <link rel="stylesheet" href="css/tokens.css">
   <link rel="stylesheet" href="css/layout.css">
   <link rel="stylesheet" href="css/components.css">
+  <style>
+    .rich-editor-wrap {
+      border: 1px solid var(--color-border-strong);
+      border-radius: var(--radius-md);
+      background: var(--color-surface);
+      overflow: hidden;
+    }
+    .rich-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 4px;
+      padding: 6px 8px;
+      border-bottom: 1px solid var(--color-border);
+      background: var(--color-surface-hover);
+    }
+    .rich-toolbar button,
+    .rich-toolbar select {
+      height: 30px;
+      padding: 0 8px;
+      border: 1px solid var(--color-border-strong);
+      border-radius: 5px;
+      background: var(--color-surface);
+      color: var(--color-text);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .rich-toolbar button:hover {
+      background: var(--color-canvas);
+      border-color: var(--color-brand);
+    }
+    .rich-toolbar-sep {
+      width: 1px;
+      height: 20px;
+      background: var(--color-border-strong);
+      margin: 0 3px;
+    }
+    .rich-surface {
+      min-height: 150px;
+      max-height: 320px;
+      overflow-y: auto;
+      padding: 12px 14px;
+      color: var(--color-text);
+      line-height: 1.55;
+      outline: none;
+    }
+    .rich-surface:empty:before {
+      content: attr(data-placeholder);
+      color: var(--color-text-secondary);
+      pointer-events: none;
+    }
+    .rich-surface h1 { font-size: 1.6em; margin: 0.4em 0 0.25em; }
+    .rich-surface h2 { font-size: 1.35em; margin: 0.4em 0 0.25em; }
+    .rich-surface h3 { font-size: 1.15em; margin: 0.35em 0 0.2em; }
+    .rich-surface p { margin: 0.25em 0; }
+    .rich-surface ul, .rich-surface ol { margin: 0.3em 0 0.3em 1.4em; }
+  </style>
 </head>
 <body>
   <div class="app-shell">
@@ -36,6 +94,7 @@
                     <option value="">All Types</option>
                     <option value="Proposal">Proposals</option>
                     <option value="Contract">Contracts</option>
+                    <option value="Letterhead">Letterhead Docs</option>
                   </select>
                 </div>
                 <div class="form-group" style="margin-bottom:12px;">
@@ -58,6 +117,7 @@
             </div>
 
             <button type="button" id="letterhead-btn" class="btn btn-secondary">Letterhead</button>
+            <button type="button" id="write-letterhead-btn" class="btn btn-secondary">Write on Letterhead</button>
             <button type="button" id="new-prop-btn" class="btn btn-secondary">New Proposal</button>
             <button type="button" id="new-contract-btn" class="btn btn-primary">New Contract</button>
           </div>
@@ -169,6 +229,76 @@
         });
       }
 
+      function looksLikeHtml(str) {
+        return /<(h[1-6]|p|div|ul|ol|li|b|strong|i|em|u|br|font|span)\b/i.test(String(str || ""));
+      }
+
+      function buildRichEditorHtml(id, initialContent, placeholder, fontFam, fontSize) {
+        var safeContent = initialContent
+          ? (looksLikeHtml(initialContent) ? initialContent : "<p>" + App.utils.escapeHtml(initialContent).replace(/\n/g, "<br>") + "</p>")
+          : "";
+        return (
+          '<div class="rich-editor-wrap" data-rich-wrap="' + id + '">' +
+            '<div class="rich-toolbar">' +
+              '<select class="rt-heading" title="Text style">' +
+                '<option value="P">Normal</option>' +
+                '<option value="H1">Heading 1</option>' +
+                '<option value="H2">Heading 2</option>' +
+                '<option value="H3">Heading 3</option>' +
+              "</select>" +
+              '<span class="rich-toolbar-sep"></span>' +
+              '<button type="button" data-cmd="bold" title="Bold"><b>B</b></button>' +
+              '<button type="button" data-cmd="italic" title="Italic"><i>I</i></button>' +
+              '<button type="button" data-cmd="underline" title="Underline"><u>U</u></button>' +
+              '<span class="rich-toolbar-sep"></span>' +
+              '<button type="button" data-size="down" title="Decrease font size">A-</button>' +
+              '<button type="button" data-size="up" title="Increase font size">A+</button>' +
+              '<span class="rich-toolbar-sep"></span>' +
+              '<button type="button" data-cmd="justifyLeft" title="Align Left">Left</button>' +
+              '<button type="button" data-cmd="justifyCenter" title="Center">Center</button>' +
+              '<button type="button" data-cmd="justifyRight" title="Align Right">Right</button>' +
+              '<button type="button" data-cmd="justifyFull" title="Justify">Justify</button>' +
+              '<span class="rich-toolbar-sep"></span>' +
+              '<button type="button" data-cmd="insertUnorderedList" title="Bullet List">&#8226; List</button>' +
+              '<button type="button" data-cmd="insertOrderedList" title="Numbered List">1. List</button>' +
+              '<span class="rich-toolbar-sep"></span>' +
+              '<button type="button" data-cmd="removeFormat" title="Clear formatting">Clear</button>' +
+            "</div>" +
+            '<div id="' + id + '" class="rich-surface" contenteditable="true" data-placeholder="' + App.utils.escapeHtml(placeholder || "") + '" style="font-family:\'' + (fontFam || "Times New Roman") + '\', Times, serif;font-size:' + (fontSize || 14) + 'pt;">' +
+              safeContent +
+            "</div>" +
+          "</div>"
+        );
+      }
+
+      function wireRichEditor(wrapEl) {
+        if (!wrapEl) return;
+        var surface = wrapEl.querySelector(".rich-surface");
+        var headingSel = wrapEl.querySelector(".rt-heading");
+        if (headingSel) {
+          headingSel.addEventListener("change", function () {
+            surface.focus();
+            document.execCommand("formatBlock", false, headingSel.value);
+          });
+        }
+        wrapEl.querySelectorAll("[data-cmd]").forEach(function (btn) {
+          btn.addEventListener("mousedown", function (e) { e.preventDefault(); });
+          btn.addEventListener("click", function () {
+            surface.focus();
+            document.execCommand(btn.getAttribute("data-cmd"), false, null);
+          });
+        });
+        wrapEl.querySelectorAll("[data-size]").forEach(function (btn) {
+          btn.addEventListener("mousedown", function (e) { e.preventDefault(); });
+          btn.addEventListener("click", function () {
+            surface.focus();
+            var cur = parseInt(document.queryCommandValue("fontSize") || "4", 10);
+            var next = btn.getAttribute("data-size") === "up" ? Math.min(7, cur + 1) : Math.max(1, cur - 1);
+            document.execCommand("fontSize", false, String(next));
+          });
+        });
+      }
+
       function buildClauseCardHtml(clause, idx) {
         var enabled = clause.enabled !== false;
         return (
@@ -199,7 +329,11 @@
           : JSON.parse(JSON.stringify(state.defaultClauses || []));
 
         // Proposals start with key terms enabled; contracts start with all clauses enabled
-        if (!existing && !isContract) {
+        if (!existing && type === "Letterhead") {
+          baseClauses = baseClauses.map(function (c) {
+            return Object.assign({}, c, { enabled: false });
+          });
+        } else if (!existing && !isContract) {
           baseClauses = baseClauses.map(function (c) {
             return Object.assign({}, c, {
               enabled: ["scope", "delivery_timeline", "payment_terms", "revisions", "privacy_confidentiality"].indexOf(c.key) !== -1
@@ -286,7 +420,18 @@
                   '<div class="form-group" style="margin-bottom:0;"><label class="form-label">Valid Until</label><input type="date" id="df-valid" class="form-control" value="' + (d.validUntil || "") + '"></div>' +
                 "</div>" +
 
-                '<div class="form-group" style="margin-bottom:0;"><label class="form-label">Overview &amp; Scope of Work</label><textarea id="df-scope" class="form-control" rows="3" placeholder="Summarize project goals, background, and scope">' + App.utils.escapeHtml(d.scope || "") + "</textarea></div>" +
+                '<div class="form-group" style="margin-bottom:0;">' +
+                  '<label class="form-label">' + (type === "Letterhead" ? "Letterhead Content (Word-style Editor)" : "Overview &amp; Scope of Work (Word-style Editor)") + "</label>" +
+                  buildRichEditorHtml(
+                    "df-scope-editor",
+                    d.scope || "",
+                    type === "Letterhead"
+                      ? "Type directly on your letterhead here. Highlight text to add headings, bold, underline, center, or lists."
+                      : "Summarize project goals, background, and scope. Use the toolbar for headings, center align, bold, underline, and lists.",
+                    d.fontFamily,
+                    d.fontSize
+                  ) +
+                "</div>" +
                 '<div class="form-group" style="margin-bottom:0;"><label class="form-label">Deliverables (one per line)</label><textarea id="df-deliverables" class="form-control" rows="3" placeholder="- 1 x Hero video (90 seconds)&#10;- 3 x Paid social cutdowns">' + App.utils.escapeHtml(d.deliverables || "") + "</textarea></div>" +
 
                 '<div>' +
@@ -322,6 +467,13 @@
 
         App.ui.bindMoneyInput(document.getElementById("df-value"));
         wireClauses(root);
+        wireRichEditor(root.querySelector('[data-rich-wrap="df-scope-editor"]'));
+        document.getElementById("df-font").addEventListener("change", function () {
+          document.getElementById("df-scope-editor").style.fontFamily = "'" + this.value + "', Times, serif";
+        });
+        document.getElementById("df-fontsize").addEventListener("change", function () {
+          document.getElementById("df-scope-editor").style.fontSize = this.value + "pt";
+        });
 
         document.getElementById("df-add-clause").addEventListener("click", function () {
           var wrap = document.createElement("div");
@@ -361,7 +513,7 @@
             fontSize: Number(document.getElementById("df-fontsize").value || 14),
             effectiveDate: document.getElementById("df-eff").value || null,
             validUntil: document.getElementById("df-valid").value || null,
-            scope: document.getElementById("df-scope").value.trim(),
+            scope: (document.getElementById("df-scope-editor").innerHTML || "").trim(),
             deliverables: document.getElementById("df-deliverables").value.trim(),
             notes: document.getElementById("df-notes").value.trim(),
             clauses: clauses
@@ -382,7 +534,7 @@
       function buildDocumentBlocks(doc) {
         var fontSize = Number(doc.fontSize || 14);
         var enabledClauses = (doc.clauses || []).filter(function (c) { return c.enabled !== false; });
-        var docHeading = doc.docType === "Contract" ? "SERVICE AGREEMENT / CONTRACT" : "PROJECT PROPOSAL";
+        var docHeading = doc.docType === "Contract" ? "SERVICE AGREEMENT / CONTRACT" : (doc.docType === "Letterhead" ? "OFFICIAL CORRESPONDENCE" : "PROJECT PROPOSAL");
         var blocks = [];
 
         blocks.push(
@@ -408,10 +560,13 @@
         blocks.push('<div class="doc-block" style="margin-bottom:14px;">' + metaLines.map(function (l) { return '<div style="margin-bottom:2px;">' + l + "</div>"; }).join("") + "</div>");
 
         if (doc.scope) {
+          var scopeRendered = looksLikeHtml(doc.scope)
+            ? doc.scope
+            : App.utils.escapeHtml(doc.scope).replace(/\n/g, "<br>");
           blocks.push(
             '<div class="doc-block">' +
-              '<div style="font-weight:700;font-size:' + (fontSize + 1) + 'pt;margin:6px 0 3px;">Overview &amp; Scope of Work</div>' +
-              '<div style="margin:0;">' + App.utils.escapeHtml(doc.scope) + "</div>" +
+              (doc.docType === "Letterhead" ? "" : '<div style="font-weight:700;font-size:' + (fontSize + 1) + 'pt;margin:6px 0 3px;">Overview &amp; Scope of Work</div>') +
+              '<div class="doc-rich-content" style="margin:0;">' + scopeRendered + "</div>" +
             "</div>"
           );
         }
@@ -681,6 +836,9 @@
       });
 
       document.getElementById("letterhead-btn").addEventListener("click", openLetterheadModal);
+      document.getElementById("write-letterhead-btn").addEventListener("click", function () {
+        openDocumentFormModal("Letterhead", null, { title: "Official Letterhead Document", contractType: "Custom Project Contract" });
+      });
       document.getElementById("new-prop-btn").addEventListener("click", function () { openDocumentFormModal("Proposal", null); });
       document.getElementById("new-contract-btn").addEventListener("click", function () { openDocumentFormModal("Contract", null); });
       document.querySelectorAll("[data-tpl]").forEach(function (b) {

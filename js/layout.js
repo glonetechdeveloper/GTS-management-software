@@ -47,7 +47,8 @@
     "edit": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>',
     "copy": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',
     "check": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>',
-    "clock": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>'
+    "clock": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>',
+    "calendar": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>'
   };
 
   var NAV_GROUPS = [
@@ -65,6 +66,7 @@
         { id: "crm", label: "CRM & Pipeline", href: "crm.html", icon: "users", perm: "can_edit_crm" },
         { id: "proposals", label: "Proposals", href: "proposals.html", icon: "file-signature", perm: "can_edit_crm" },
         { id: "projects", label: "Projects & Tasks", href: "projects.html", icon: "kanban", perm: null },
+        { id: "calendar", label: "Contents Calendar", href: "calendar.html", icon: "calendar", perm: null },
         { id: "storyboards", label: "Storyboards", href: "storyboards.html", icon: "film", perm: null },
         { id: "assets", label: "Asset Library", href: "assets.html", icon: "folder", perm: "can_manage_dam" }
       ]
@@ -161,6 +163,15 @@
 
     getCssVar: function (name) {
       return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+    },
+
+    isBalancesVisible: function () {
+      return sessionStorage.getItem("glonetech_balances_visible") === "true";
+    },
+
+    formatBalance: function (amount) {
+      if (!App.utils.isBalancesVisible()) return "••••••";
+      return App.utils.formatCurrency(amount);
     }
   };
 
@@ -197,6 +208,29 @@
       btn.setAttribute("title", label);
       btn.addEventListener("click", function () {
         App.ui.toggleTheme(onThemeChange);
+      });
+    },
+
+    updateBalanceToggleBtn: function (btn) {
+      if (!btn) return;
+      var visible = App.utils.isBalancesVisible();
+      btn.innerHTML = (visible ? ICONS["eye-off"] : ICONS["eye"]) + ' <span>' + (visible ? "Hide Balances" : "Show Balances") + "</span>";
+      btn.setAttribute("aria-pressed", visible ? "true" : "false");
+      btn.setAttribute("title", visible ? "Hide financial balances" : "Reveal financial balances");
+    },
+
+    mountBalanceToggle: function (elId, onToggle) {
+      var btn = document.getElementById(elId);
+      if (!btn) return;
+      App.ui.updateBalanceToggleBtn(btn);
+      btn.addEventListener("click", function () {
+        var next = !App.utils.isBalancesVisible();
+        sessionStorage.setItem("glonetech_balances_visible", next ? "true" : "false");
+        document.querySelectorAll("[data-balance-toggle]").forEach(function (b) {
+          App.ui.updateBalanceToggleBtn(b);
+        });
+        if (typeof onToggle === "function") onToggle(next);
+        window.dispatchEvent(new CustomEvent("glonetech:balancevisibility", { detail: { visible: next } }));
       });
     },
 
@@ -347,6 +381,7 @@
         App.ui._idleTimer = null;
       }
       localStorage.removeItem("glonetech_last_activity");
+      sessionStorage.removeItem("glonetech_balances_visible");
       if (App.api && typeof App.api.logout === "function") {
         App.api.logout();
       } else {

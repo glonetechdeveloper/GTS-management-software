@@ -24,6 +24,7 @@
             <p class="page-subtitle">Manage cash inflow, expenses, client profit margins, and tax categories.</p>
           </div>
           <div class="page-actions">
+            <button type="button" id="finance-balance-toggle" data-balance-toggle="true" class="btn btn-secondary"></button>
             <button type="button" id="export-csv-btn" class="btn btn-secondary">Export CSV</button>
             <button type="button" id="add-txn-btn" class="btn btn-primary">Add Transaction</button>
           </div>
@@ -166,14 +167,14 @@
                 padding: 10,
                 callbacks: {
                   label: function (ctx) {
-                    return "Inflow: " + App.utils.formatCurrency(ctx.parsed.y);
+                    return "Inflow: " + App.utils.formatBalance(ctx.parsed.y);
                   }
                 }
               }
             },
             scales: {
               x: { grid: { display: false }, ticks: { color: App.utils.getCssVar("--chart-tick") } },
-              y: { beginAtZero: true, grid: { color: App.utils.getCssVar("--chart-grid") }, border: { display: false }, ticks: { color: App.utils.getCssVar("--chart-tick"), callback: function (v) { return App.utils.formatCurrencyShort(v); } } }
+              y: { beginAtZero: true, grid: { color: App.utils.getCssVar("--chart-grid") }, border: { display: false }, ticks: { color: App.utils.getCssVar("--chart-tick"), callback: function (v) { return App.utils.isBalancesVisible() ? App.utils.formatCurrencyShort(v) : "•••"; } } }
             }
           }
         });
@@ -287,10 +288,10 @@
         var deductibleTotal = txns.filter(function (t) { return t.deductible; }).reduce(function (s, t) { return s + Number(t.amount); }, 0);
 
         document.getElementById("finance-kpis").innerHTML = [
-          { label: "Total Inflow", value: App.utils.formatCurrency(inflow), meta: "Recorded inflows" },
-          { label: "Total Outflow", value: App.utils.formatCurrency(outflow), meta: "Payroll, tools, operations" },
-          { label: "Net Profit", value: App.utils.formatCurrency(net), meta: Math.round((net / (inflow || 1)) * 100) + "% margin" },
-          { label: "Tax Deductible", value: App.utils.formatCurrency(deductibleTotal), meta: "Tagged deductible expenses" }
+          { label: "Total Inflow", value: App.utils.formatBalance(inflow), meta: "Recorded inflows" },
+          { label: "Total Outflow", value: App.utils.formatBalance(outflow), meta: "Payroll, tools, operations" },
+          { label: "Net Profit", value: App.utils.formatBalance(net), meta: Math.round((net / (inflow || 1)) * 100) + "% margin" },
+          { label: "Tax Deductible", value: App.utils.formatBalance(deductibleTotal), meta: "Tagged deductible expenses" }
         ].map(function (k) {
           return '<article class="kpi-card"><span class="kpi-label">' + k.label + '</span><div class="kpi-value">' + k.value + '</div><div class="kpi-meta">' + k.meta + "</div></article>";
         }).join("");
@@ -299,13 +300,13 @@
           var best = monthly.reduce(function (a, b) { return b.inflow > a.inflow ? b : a; });
           var worst = monthly.reduce(function (a, b) { return b.inflow < a.inflow ? b : a; });
           document.getElementById("fin-best-worst").innerHTML =
-            '<div class="comparison-box best"><div class="comparison-tag">Best Month</div><div class="comparison-month">' + best.month + '</div><div class="comparison-amount">' + App.utils.formatCurrency(best.inflow) + "</div></div>" +
-            '<div class="comparison-box worst"><div class="comparison-tag">Lowest Month</div><div class="comparison-month">' + worst.month + '</div><div class="comparison-amount">' + App.utils.formatCurrency(worst.inflow) + "</div></div>";
+            '<div class="comparison-box best"><div class="comparison-tag">Best Month</div><div class="comparison-month">' + best.month + '</div><div class="comparison-amount">' + App.utils.formatBalance(best.inflow) + "</div></div>" +
+            '<div class="comparison-box worst"><div class="comparison-tag">Lowest Month</div><div class="comparison-month">' + worst.month + '</div><div class="comparison-amount">' + App.utils.formatBalance(worst.inflow) + "</div></div>";
           renderChart(monthly);
         } else {
           document.getElementById("fin-best-worst").innerHTML =
-            '<div class="comparison-box"><div class="comparison-tag">Best Month</div><div class="comparison-month">No transactions yet</div><div class="comparison-amount">' + App.utils.formatCurrency(0) + "</div></div>" +
-            '<div class="comparison-box"><div class="comparison-tag">Lowest Month</div><div class="comparison-month">No transactions yet</div><div class="comparison-amount">' + App.utils.formatCurrency(0) + "</div></div>";
+            '<div class="comparison-box"><div class="comparison-tag">Best Month</div><div class="comparison-month">No transactions yet</div><div class="comparison-amount">' + App.utils.formatBalance(0) + "</div></div>" +
+            '<div class="comparison-box"><div class="comparison-tag">Lowest Month</div><div class="comparison-month">No transactions yet</div><div class="comparison-amount">' + App.utils.formatBalance(0) + "</div></div>";
           renderChart([{ month: "Current", inflow: 0 }]);
         }
 
@@ -313,7 +314,7 @@
           var rev = txns.filter(function (t) { return t.clientId === c.id && t.type === "Inflow"; }).reduce(function (s, t) { return s + Number(t.amount); }, 0) || c.retainerAmount;
           var cost = txns.filter(function (t) { return t.clientId === c.id && t.type === "Outflow"; }).reduce(function (s, t) { return s + Number(t.amount); }, 0) || Math.round(rev * 0.42);
           var margin = Math.round(((rev - cost) / (rev || 1)) * 100);
-          return '<tr><td class="table-primary-text">' + App.utils.escapeHtml(c.name) + '</td><td class="text-right tabular-nums">' + App.utils.formatCurrency(rev) + '</td><td class="text-right"><span class="badge ' + (margin >= 50 ? "badge-success" : "badge-warning") + '">' + margin + "%</span></td></tr>";
+          return '<tr><td class="table-primary-text">' + App.utils.escapeHtml(c.name) + '</td><td class="text-right tabular-nums">' + App.utils.formatBalance(rev) + '</td><td class="text-right"><span class="badge ' + (margin >= 50 ? "badge-success" : "badge-warning") + '">' + margin + "%</span></td></tr>";
         }).join("") : '<tr><td colspan="3" class="empty-state">No client profitability data yet.</td></tr>';
 
         var q = document.getElementById("txn-search").value.toLowerCase();
@@ -337,7 +338,7 @@
               '<td><span class="badge ' + (t.type === "Inflow" ? "badge-success" : "badge-neutral") + '">' + t.type + "</span></td>" +
               "<td>" + App.utils.escapeHtml(t.category) + "</td>" +
               '<td><span class="badge ' + (t.deductible ? "badge-brand" : "badge-neutral") + '">' + App.utils.escapeHtml(t.taxTag) + (t.deductible ? " (Ded.)" : "") + "</span></td>" +
-              '<td class="text-right tabular-nums" style="font-weight:600;">' + (t.type === "Outflow" ? "-" : "+") + App.utils.formatCurrency(t.amount) + "</td>" +
+              '<td class="text-right tabular-nums" style="font-weight:600;">' + (App.utils.isBalancesVisible() ? ((t.type === "Outflow" ? "-" : "+") + App.utils.formatCurrency(t.amount)) : "••••••") + "</td>" +
               '<td class="text-right">' +
                 (perms.can_edit_finance
                   ? '<button type="button" class="btn btn-ghost btn-sm" data-edit="' + t.id + '">Edit</button> <button type="button" class="btn btn-ghost btn-sm" data-del="' + t.id + '">Delete</button>'
@@ -370,6 +371,7 @@
         });
       }
 
+      App.ui.mountBalanceToggle("finance-balance-toggle", renderPage);
       document.getElementById("add-txn-btn").addEventListener("click", function () { openTxnModal(null); });
       document.getElementById("txn-search").addEventListener("input", renderPage);
       document.getElementById("txn-type-filter").addEventListener("change", renderPage);

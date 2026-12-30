@@ -94,9 +94,10 @@
         "can_view_finance", "can_edit_finance", "can_manage_invoices",
         "can_assign_tasks", "can_assign_to_admins", "can_approve_deliverables",
         "can_edit_crm", "can_delete_leads", "can_manage_dam",
-        "can_create_users", "can_view_audit_logs"
+        "can_manage_calendar", "can_create_users", "can_view_audit_logs"
       ];
       var ROLES = ["Super Admin", "Manager", "Team Member", "New Intake"];
+      var TIER_ORDER = ["Client", "New Intake", "Team Member", "Manager", "Super Admin"];
       var cachedLogs = [];
 
       function showNotice(msg, variant) {
@@ -184,6 +185,55 @@
         });
       }
 
+      function openRoleChangeModal(user, mode) {
+        var idx = TIER_ORDER.indexOf(user.role);
+        if (idx === -1) idx = 0;
+        var choices = mode === "promote"
+          ? TIER_ORDER.slice(idx + 1).reverse()
+          : TIER_ORDER.slice(0, idx).reverse();
+        if (!choices.length) {
+          App.ui.toast(mode === "promote" ? "User is already at the highest tier." : "User is already at the lowest tier.", "info");
+          return;
+        }
+        var label = mode === "promote" ? "Promote" : "Demote";
+        var root = document.getElementById("modal-root");
+        root.innerHTML =
+          '<div class="modal-backdrop"><div class="modal-dialog" style="max-width:440px;">' +
+            '<div class="modal-header"><h2 class="modal-title">' + label + " Account</h2>" +
+              '<button type="button" class="icon-btn" id="rc-close">' + App.ui.icon("x") + "</button></div>" +
+            '<form id="rc-form"><div class="modal-body stack-md">' +
+              '<p style="margin:0;color:var(--color-text-secondary);">' +
+                label + " <strong>" + App.utils.escapeHtml(user.name) + "</strong> (currently <strong>" + App.utils.escapeHtml(user.role) + "</strong>). " +
+                "Only tiers " + (mode === "promote" ? "above" : "below") + " their current level are shown.</p>" +
+              '<div class="form-group" style="margin-bottom:0;">' +
+                '<label class="form-label">Select New Tier</label>' +
+                '<select id="rc-role" class="form-control">' +
+                  choices.map(function (r) { return '<option value="' + r + '">' + r + "</option>"; }).join("") +
+                "</select>" +
+              "</div>" +
+            '</div><div class="modal-footer">' +
+              '<button type="button" class="btn btn-secondary" id="rc-cancel">Cancel</button>' +
+              '<button type="submit" class="btn ' + (mode === "promote" ? "btn-accent" : "btn-primary") + '">Confirm ' + label + "</button>" +
+            "</div></form>" +
+          "</div></div>";
+        function close() { root.innerHTML = ""; }
+        document.getElementById("rc-close").addEventListener("click", close);
+        document.getElementById("rc-cancel").addEventListener("click", close);
+        document.getElementById("rc-form").addEventListener("submit", function (e) {
+          e.preventDefault();
+          var targetRole = document.getElementById("rc-role").value;
+          App.api.changeUserRole(user.id, targetRole, mode).then(function (res) {
+            if (!res.ok) {
+              App.ui.toast(res.error || "Could not update role.", "danger");
+              return;
+            }
+            close();
+            App.ui.toast(user.name + " " + (mode === "promote" ? "promoted" : "demoted") + " to " + targetRole + ".", "success");
+            render();
+          });
+        });
+      }
+
       function renderAuditRows() {
         var q = document.getElementById("audit-search").value.toLowerCase();
         var logs = cachedLogs.filter(function (l) {
@@ -219,13 +269,18 @@
 
           document.getElementById("accounts-body").innerHTML = users.map(function (u) {
             var isSelf = String(u.email).toLowerCase() === String(session.email).toLowerCase();
+            var idx = TIER_ORDER.indexOf(u.role);
+            var canPromote = !isSelf && idx >= 0 && idx < TIER_ORDER.length - 1;
+            var canDemote = !isSelf && idx > 0;
             return (
               "<tr>" +
                 '<td><div class="table-primary-text">' + App.utils.escapeHtml(u.name) + '</div><div class="table-secondary-text">' + App.utils.escapeHtml(u.title || "") + "</div></td>" +
                 "<td>" + App.utils.escapeHtml(u.email) + "</td>" +
                 '<td><span class="badge badge-brand">' + App.utils.escapeHtml(u.role) + "</span></td>" +
                 '<td><span class="badge ' + (u.status === "Active" ? "badge-success" : "badge-warning") + '">' + App.utils.escapeHtml(u.status) + "</span></td>" +
-                '<td class="text-right">' +
+                '<td class="text-right" style="white-space:nowrap;">' +
+                  (canPromote ? '<button type="button" class="btn btn-accent btn-sm" data-promote-id="' + u.id + '">Promote</button> ' : "") +
+                  (canDemote ? '<button type="button" class="btn btn-secondary btn-sm" data-demote-id="' + u.id + '">Demote</button> ' : "") +
                   '<button type="button" class="btn btn-secondary btn-sm" data-reset-id="' + u.id + '" data-reset-email="' + App.utils.escapeHtml(u.email) + '">Reset Password</button> ' +
                   (isSelf
                     ? '<span class="table-secondary-text" style="margin-left:6px;">Current</span>'
@@ -234,6 +289,22 @@
               "</tr>"
             );
           }).join("");
+
+          document.querySelectorAll("[data-promote-id]").forEach(function (btn) {
+            btn.addEventListener("click", function () {
+              var id = btn.getAttribute("data-promote-id");
+              var user = users.find(function (x) { return String(x.id) === String(id); });
+              if (user) openRoleChangeModal(user, "promote");
+            });
+          });
+
+          document.querySelectorAll("[data-demote-id]").forEach(function (btn) {
+            btn.addEventListener("click", function () {
+              var id = btn.getAttribute("data-demote-id");
+              var user = users.find(function (x) { return String(x.id) === String(id); });
+              if (user) openRoleChangeModal(user, "demote");
+            });
+          });
 
           document.querySelectorAll("[data-reset-id]").forEach(function (btn) {
             btn.addEventListener("click", function () {

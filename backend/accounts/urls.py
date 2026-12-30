@@ -13,6 +13,7 @@ from .views import (
     RolePermissionsView,
     UserDetailView,
     UserResetView,
+    UserRoleUpdateView,
     UsersView,
 )
 
@@ -25,6 +26,7 @@ urlpatterns = [
     path("users/", UsersView.as_view(), name="auth-users"),
     path("users/<int:user_id>/", UserDetailView.as_view(), name="auth-user-detail"),
     path("users/<int:user_id>/reset/", UserResetView.as_view(), name="auth-user-reset"),
+    path("users/<int:user_id>/role/", UserRoleUpdateView.as_view(), name="auth-user-role"),
     path("permissions/", RolePermissionsView.as_view(), name="auth-permissions"),
     path("audit-logs/", AuditLogsView.as_view(), name="auth-audit-logs"),
     path("notifications/", NotificationsListView.as_view(), name="auth-notifications"),

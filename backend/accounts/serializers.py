@@ -104,6 +104,7 @@ class RolePermissionSerializer(serializers.ModelSerializer):
             "can_manage_dam",
             "can_create_users",
             "can_view_audit_logs",
+            "can_manage_calendar",
         ]
 
 

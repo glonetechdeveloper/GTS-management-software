@@ -113,6 +113,7 @@
             localStorage.setItem(App.config.refreshTokenKey, out.data.refresh);
             localStorage.setItem(App.config.sessionKey, JSON.stringify(user));
             localStorage.setItem(App.config.activeRoleKey, user.role);
+            sessionStorage.removeItem("glonetech_balances_visible");
             return { ok: true, user: user };
           })
           .catch(function () {
@@ -355,6 +356,21 @@
         saveDb(db);
       }
       return resolve({ ok: true, user: target, temporaryPassword: temp });
+    },
+
+    changeUserRole: function (userId, role, mode) {
+      if (App.config.useBackendAuth) {
+        return authFetch("/auth/users/" + encodeURIComponent(userId) + "/role/", {
+          method: "PATCH",
+          body: JSON.stringify({ role: role, mode: mode })
+        }).then(function (out) {
+          if (!out.ok || !out.data.ok) {
+            return { ok: false, error: (out.data && (out.data.error || out.data.detail)) || "Failed to update role." };
+          }
+          return { ok: true, user: out.data.user };
+        });
+      }
+      return resolve({ ok: true });
     },
 
     getRolePermissionsMatrix: function () {
@@ -1090,6 +1106,43 @@
         });
       }
       return resolve(loadDb().auditLogs);
+    },
+
+    /* Contents Calendar (live Django PostgreSQL API) */
+    getCalendarData: function () {
+      return authFetch("/calendar/", { method: "GET" }).then(function (out) {
+        if (!out.ok || !out.data.ok) {
+          throw new Error((out.data && (out.data.error || out.data.detail)) || "Could not load contents calendar.");
+        }
+        return out.data;
+      });
+    },
+
+    createCalendarItem: function (payload) {
+      return authFetch("/calendar/", { method: "POST", body: JSON.stringify(payload) }).then(function (out) {
+        if (!out.ok || !out.data.ok) {
+          throw new Error((out.data && (out.data.error || out.data.detail)) || "Could not create calendar item.");
+        }
+        return out.data.item;
+      });
+    },
+
+    updateCalendarItem: function (code, updates) {
+      return authFetch("/calendar/" + encodeURIComponent(code) + "/", { method: "PATCH", body: JSON.stringify(updates) }).then(function (out) {
+        if (!out.ok || !out.data.ok) {
+          throw new Error((out.data && (out.data.error || out.data.detail)) || "Could not update calendar item.");
+        }
+        return out.data.item;
+      });
+    },
+
+    deleteCalendarItem: function (code) {
+      return authFetch("/calendar/" + encodeURIComponent(code) + "/", { method: "DELETE" }).then(function (out) {
+        if (!out.ok || !out.data.ok) {
+          throw new Error((out.data && (out.data.error || out.data.detail)) || "Could not delete calendar item.");
+        }
+        return { ok: true };
+      });
     }
   };
 })();

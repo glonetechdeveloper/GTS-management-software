@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Contents Calendar | Glonetech Solutions</title>
+  <link rel="icon" type="image/png" href="assets/logow2.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/layout.css">
+  <link rel="stylesheet" href="css/components.css">
+  <style>
+    .cal-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: var(--space-4);
+    }
+    .cal-nav-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .cal-month-title {
+      font-size: 18px;
+      font-weight: 700;
+      min-width: 170px;
+      text-align: center;
+      color: var(--color-text);
+    }
+    .cal-grid-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-lg);
+      background: var(--color-surface);
+    }
+    .cal-grid {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(128px, 1fr));
+      min-width: 896px;
+    }
+    .cal-weekday {
+      padding: 10px 12px;
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--color-text-secondary);
+      border-bottom: 1px solid var(--color-border);
+      border-right: 1px solid var(--color-border);
+      background: var(--color-surface-hover);
+      text-align: center;
+    }
+    .cal-weekday:last-child { border-right: none; }
+    .cal-day {
+      min-height: 118px;
+      padding: 8px;
+      border-bottom: 1px solid var(--color-border);
+      border-right: 1px solid var(--color-border);
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      background: var(--color-surface);
+      transition: background-color 120ms ease;
+    }
+    .cal-day:nth-child(7n) { border-right: none; }
+    .cal-day.is-outside { background: var(--color-canvas); opacity: 0.65; }
+    .cal-day.is-today { box-shadow: inset 0 2px 0 var(--color-brand); }
+    .cal-day-clickable { cursor: pointer; }
+    .cal-day-clickable:hover { background: var(--color-surface-hover); }
+    .cal-day-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 2px;
+    }
+    .cal-day-num {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--color-text-secondary);
+      width: 24px;
+      height: 24px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 999px;
+      font-variant-numeric: tabular-nums;
+    }
+    .cal-day.is-today .cal-day-num {
+      background: var(--color-brand);
+      color: #FFFFFF;
+    }
+    .cal-event-chip {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      padding: 5px 7px;
+      border-radius: 5px;
+      border: 1px solid var(--color-border-strong);
+      border-left-width: 3px;
+      background: var(--color-canvas);
+      color: var(--color-text);
+      font-size: 11.5px;
+      line-height: 1.25;
+      cursor: pointer;
+      text-align: left;
+      width: 100%;
+    }
+    .cal-event-chip:hover { background: var(--color-surface-hover); }
+    .cal-event-title {
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .cal-event-meta {
+      font-size: 10.5px;
+      color: var(--color-text-secondary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .plat-Instagram { border-left-color: #B83280; }
+    .plat-Facebook { border-left-color: #2B6CB0; }
+    .plat-YouTube { border-left-color: #C53030; }
+    .plat-TikTok { border-left-color: #111315; }
+    .plat-LinkedIn { border-left-color: #0D5C6E; }
+    [data-theme="dark"] .plat-TikTok { border-left-color: #E2E5EA; }
+    .filter-dd-wrap { position: relative; }
+    .filter-dd-panel {
+      display: none;
+      position: absolute;
+      right: 0;
+      top: calc(100% + 6px);
+      width: 260px;
+      background: var(--color-surface);
+      border: 1px solid var(--color-border-strong);
+      border-radius: var(--radius-md);
+      padding: 14px;
+      z-index: 40;
+      box-shadow: var(--shadow-modal);
+    }
+    .filter-dd-panel.open { display: block; }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="sidebar-mount"></aside>
+    <div class="main-wrapper">
+      <header id="topbar-mount"></header>
+      <main class="page-content">
+        <div class="page-header">
+          <div class="page-title-group">
+            <h1 class="page-title">Contents Calendar</h1>
+            <p class="page-subtitle">Plan, schedule, and assign content for Instagram, Facebook, YouTube, TikTok, and LinkedIn.</p>
+          </div>
+          <div class="page-actions">
+            <button type="button" id="cal-ics-btn" class="btn btn-secondary">Export .ics</button>
+            <button type="button" id="cal-add-btn" class="btn btn-primary" style="display:none;">Add Content</button>
+          </div>
+        </div>
+
+        <div id="cal-notice"></div>
+
+        <div class="cal-toolbar">
+          <div class="cal-nav-group">
+            <button type="button" id="cal-prev" class="btn btn-secondary btn-sm">Prev</button>
+            <button type="button" id="cal-today" class="btn btn-secondary btn-sm">Today</button>
+            <button type="button" id="cal-next" class="btn btn-secondary btn-sm">Next</button>
+            <div class="cal-month-title" id="cal-month-label">December 2026</div>
+          </div>
+
+          <div class="cal-nav-group">
+            <div class="filter-dd-wrap">
+              <button type="button" id="cal-filter-btn" class="btn btn-secondary btn-sm">Filter &#9662;</button>
+              <div id="cal-filter-panel" class="filter-dd-panel">
+                <div class="form-group">
+                  <label class="form-label">Platform</label>
+                  <select id="cal-filter-platform" class="form-control">
+                    <option value="">All Platforms</option>
+                    <option value="Instagram">Instagram</option>
+                    <option value="Facebook">Facebook</option>
+                    <option value="YouTube">YouTube</option>
+                    <option value="TikTok">TikTok</option>
+                    <option value="LinkedIn">LinkedIn</option>
+                  </select>
+                </div>
+                <div class="form-group" style="margin-bottom:8px;">
+                  <label class="form-label">Status</label>
+                  <select id="cal-filter-status" class="form-control">
+                    <option value="">All Statuses</option>
+                    <option value="Idea">Idea</option>
+                    <option value="Drafting">Drafting</option>
+                    <option value="Scheduled">Scheduled</option>
+                    <option value="Approved">Approved</option>
+                    <option value="Published">Published</option>
+                  </select>
+                </div>
+                <button type="button" id="cal-filter-clear" class="btn btn-ghost btn-sm" style="width:100%;">Clear Filters</button>
+              </div>
+            </div>
+            <div class="tabs" style="margin-bottom:0;border-bottom:none;">
+              <button type="button" class="tab-btn active" id="view-month-btn">Month</button>
+              <button type="button" class="tab-btn" id="view-list-btn">List</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="cal-month-view" class="cal-grid-wrap">
+          <div class="cal-grid" id="cal-weekdays"></div>
+          <div class="cal-grid" id="cal-days"></div>
+        </div>
+
+        <div id="cal-list-view" class="card" style="display:none;">
+          <div class="card-body-flush table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Date &amp; Time</th>
+                  <th>Title</th>
+                  <th>Platform</th>
+                  <th>Type</th>
+                  <th>Assigned To</th>
+                  <th>Status</th>
+                  <th class="text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="cal-list-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <div id="modal-root"></div>
+
+  <script src="js/mock-data.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/layout.js"></script>
+  <script>
+    (function () {
+      var PLATFORMS = ["Instagram", "Facebook", "YouTube", "TikTok", "LinkedIn"];
+      var TYPES = ["Post", "Reel", "Carousel", "Short", "Video", "Story", "Article"];
+      var STATUSES = ["Idea", "Drafting", "Scheduled", "Approved", "Published"];
+      var MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+      var DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+      var now = new Date();
+      var currentYear = now.getFullYear();
+      var currentMonth = now.getMonth();
+      var viewMode = "month";
+      var allItems = [];
+      var staffList = [];
+      var clientList = [];
+      var canManage = false;
+
+      function pad(n) { return String(n).padStart(2, "0"); }
+      function isoDate(y, m, d) { return y + "-" + pad(m + 1) + "-" + pad(d); }
+
+      function googleCalendarUrl(item) {
+        var dateClean = String(item.publishDate || "").replace(/-/g, "");
+        var timeParts = String(item.publishTime || "10:00").split(":");
+        var hh = pad(parseInt(timeParts[0] || "10", 10));
+        var mm = pad(parseInt(timeParts[1] || "0", 10));
+        var endH = pad((parseInt(hh, 10) + 1) % 24);
+        var start = dateClean + "T" + hh + mm + "00";
+        var end = dateClean + "T" + endH + mm + "00";
+        var title = "[" + item.platform + "] " + item.title;
+        var details = [
+          "Type: " + item.contentType,
+          "Status: " + item.status,
+          item.clientName ? ("Client: " + item.clientName) : "",
+          item.assigneeName ? ("Assigned To: " + item.assigneeName) : "",
+          item.caption ? ("\nCaption / Brief:\n" + item.caption) : "",
+          item.assetUrl ? ("\nAsset Link: " + item.assetUrl) : ""
+        ].filter(Boolean).join("\n");
+        return "https://calendar.google.com/calendar/render?action=TEMPLATE&text=" +
+          encodeURIComponent(title) + "&dates=" + start + "/" + end + "&details=" + encodeURIComponent(details);
+      }
+
+      function statusBadge(st) {
+        if (st === "Published" || st === "Approved") return "badge-success";
+        if (st === "Scheduled") return "badge-brand";
+        if (st === "Drafting") return "badge-warning";
+        return "badge-neutral";
+      }
+
+      function filteredItems() {
+        var pf = document.getElementById("cal-filter-platform").value;
+        var sf = document.getElementById("cal-filter-status").value;
+        return allItems.filter(function (it) {
+          if (pf && it.platform !== pf) return false;
+          if (sf && it.status !== sf) return false;
+          return true;
+        });
+      }
+
+      function openItemModal(existing, defaultDate) {
+        var isEdit = Boolean(existing);
+        var readOnly = !canManage;
+        var root = document.getElementById("modal-root");
+        var assigneeOpts = '<option value="">Unassigned</option>' + staffList.map(function (u) {
+          return '<option value="' + u.id + '"' + (existing && String(existing.assigneeId) === String(u.id) ? " selected" : "") + ">" + App.utils.escapeHtml(u.name) + " (" + App.utils.escapeHtml(u.role) + ")</option>";
+        }).join("");
+        var clientOpts = '<option value="">Internal / Agency</option>' + clientList.map(function (c) {
+          return '<option value="' + App.utils.escapeHtml(c.id) + '"' + (existing && existing.clientId === c.id ? " selected" : "") + ">" + App.utils.escapeHtml(c.name) + "</option>";
+        }).join("");
+
+        root.innerHTML =
+          '<div class="modal-backdrop"><div class="modal-dialog" style="max-width:560px;">' +
+            '<div class="modal-header">' +
+              '<h2 class="modal-title">' + (readOnly ? "Content Details" : (isEdit ? "Edit Scheduled Content" : "Schedule New Content")) + "</h2>" +
+              '<button type="button" class="icon-btn" id="ci-close">' + App.ui.icon("x") + "</button>" +
+            "</div>" +
+            '<form id="ci-form"><div class="modal-body">' +
+              '<div class="form-group"><label class="form-label">Content Title</label><input type="text" id="ci-title" class="form-control" value="' + App.utils.escapeHtml(existing ? existing.title : "") + '" ' + (readOnly ? "disabled" : "required") + ' placeholder="e.g. Q1 Product Launch Reel"></div>' +
+              '<div class="form-row">' +
+                '<div class="form-group"><label class="form-label">Platform</label><select id="ci-platform" class="form-control" ' + (readOnly ? "disabled" : "") + ">" +
+                  PLATFORMS.map(function (p) { return '<option value="' + p + '"' + (existing && existing.platform === p ? " selected" : "") + ">" + p + "</option>"; }).join("") +
+                "</select></div>" +
+                '<div class="form-group"><label class="form-label">Content Type</label><select id="ci-type" class="form-control" ' + (readOnly ? "disabled" : "") + ">" +
+                  TYPES.map(function (t) { return '<option value="' + t + '"' + (existing && existing.contentType === t ? " selected" : "") + ">" + t + "</option>"; }).join("") +
+                "</select></div>" +
+              "</div>" +
+              '<div class="form-row">' +
+                '<div class="form-group"><label class="form-label">Publish Date</label><input type="date" id="ci-date" class="form-control" value="' + App.utils.escapeHtml(existing ? existing.publishDate : (defaultDate || isoDate(currentYear, currentMonth, now.getDate()))) + '" ' + (readOnly ? "disabled" : "required") + "></div>" +
+                '<div class="form-group"><label class="form-label">Publish Time</label><input type="time" id="ci-time" class="form-control" value="' + App.utils.escapeHtml(existing ? (existing.publishTime || "10:00") : "10:00") + '" ' + (readOnly ? "disabled" : "") + "></div>" +
+              "</div>" +
+              '<div class="form-row">' +
+                '<div class="form-group"><label class="form-label">Status</label><select id="ci-status" class="form-control" ' + (readOnly ? "disabled" : "") + ">" +
+                  STATUSES.map(function (s) { return '<option value="' + s + '"' + (existing && existing.status === s ? " selected" : "") + ">" + s + "</option>"; }).join("") +
+                "</select></div>" +
+                '<div class="form-group"><label class="form-label">Assign To</label><select id="ci-assignee" class="form-control" ' + (readOnly ? "disabled" : "") + ">" + assigneeOpts + "</select></div>" +
+              "</div>" +
+              '<div class="form-group"><label class="form-label">Client (Optional)</label><select id="ci-client" class="form-control" ' + (readOnly ? "disabled" : "") + ">" + clientOpts + "</select></div>" +
+              '<div class="form-group"><label class="form-label">Asset Link (Optional)</label><input type="url" id="ci-asset" class="form-control" value="' + App.utils.escapeHtml(existing ? existing.assetUrl : "") + '" ' + (readOnly ? "disabled" : "") + ' placeholder="https://drive.google.com/..."></div>' +
+              '<div class="form-group" style="margin-bottom:0;"><label class="form-label">Caption / Brief</label><textarea id="ci-caption" class="form-control" rows="3" ' + (readOnly ? "disabled" : "") + ' placeholder="Write post copy, hashtags, or creative notes">' + App.utils.escapeHtml(existing ? existing.caption : "") + "</textarea></div>" +
+            '</div><div class="modal-footer" style="justify-content:space-between;flex-wrap:wrap;gap:8px;">' +
+              '<div style="display:flex;gap:8px;">' +
+                (isEdit ? '<a href="' + googleCalendarUrl(existing) + '" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">Add to Google Calendar</a>' : "") +
+                (isEdit && canManage ? '<button type="button" class="btn btn-danger-outline btn-sm" id="ci-del">Delete</button>' : "") +
+              "</div>" +
+              '<div style="display:flex;gap:8px;">' +
+                '<button type="button" class="btn btn-secondary" id="ci-cancel">' + (readOnly ? "Close" : "Cancel") + "</button>" +
+                (!readOnly ? '<button type="submit" class="btn btn-primary">' + (isEdit ? "Save Changes" : "Add to Calendar") + "</button>" : "") +
+              "</div>" +
+            "</div></form>" +
+          "</div></div>";
+
+        function close() { root.innerHTML = ""; }
+        document.getElementById("ci-close").addEventListener("click", close);
+        document.getElementById("ci-cancel").addEventListener("click", close);
+        var delBtn = document.getElementById("ci-del");
+        if (delBtn) {
+          delBtn.addEventListener("click", function () {
+            App.ui.confirm({ title: "Delete Scheduled Content", message: "Remove \"" + existing.title + "\" from the calendar?", confirmLabel: "Delete", danger: true }).then(function (ok) {
+              if (!ok) return;
+              App.api.deleteCalendarItem(existing.id).then(function () {
+                close();
+                App.ui.toast("Removed from calendar.", "success");
+                loadAndRender();
+              }).catch(function (err) { App.ui.toast(err.message, "danger"); });
+            });
+          });
+        }
+        if (!readOnly) {
+          document.getElementById("ci-form").addEventListener("submit", function (e) {
+            e.preventDefault();
+            var assigneeVal = document.getElementById("ci-assignee").value;
+            var payload = {
+              title: document.getElementById("ci-title").value.trim(),
+              platform: document.getElementById("ci-platform").value,
+              contentType: document.getElementById("ci-type").value,
+              publishDate: document.getElementById("ci-date").value,
+              publishTime: document.getElementById("ci-time").value || "10:00",
+              status: document.getElementById("ci-status").value,
+              assigneeId: assigneeVal ? parseInt(assigneeVal, 10) : null,
+              clientId: document.getElementById("ci-client").value,
+              assetUrl: document.getElementById("ci-asset").value.trim(),
+              caption: document.getElementById("ci-caption").value.trim()
+            };
+            var p = isEdit ? App.api.updateCalendarItem(existing.id, payload) : App.api.createCalendarItem(payload);
+            p.then(function () {
+              close();
+              App.ui.toast(isEdit ? "Calendar item updated." : "Content scheduled.", "success");
+              loadAndRender();
+            }).catch(function (err) { App.ui.toast(err.message, "danger"); });
+          });
+        }
+      }
+
+      function renderCalendar() {
+        document.getElementById("cal-month-label").textContent = MONTHS[currentMonth] + " " + currentYear;
+        document.getElementById("cal-add-btn").style.display = canManage ? "inline-flex" : "none";
+        document.getElementById("cal-weekdays").innerHTML = DAYS.map(function (d) { return '<div class="cal-weekday">' + d + "</div>"; }).join("");
+
+        var items = filteredItems();
+        var byDate = {};
+        items.forEach(function (it) {
+          if (!byDate[it.publishDate]) byDate[it.publishDate] = [];
+          byDate[it.publishDate].push(it);
+        });
+
+        var firstDay = new Date(currentYear, currentMonth, 1).getDay();
+        var daysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
+        var prevDays = new Date(currentYear, currentMonth, 0).getDate();
+        var todayIso = isoDate(now.getFullYear(), now.getMonth(), now.getDate());
+
+        var cells = [];
+        for (var i = firstDay - 1; i >= 0; i--) {
+          var pm = currentMonth === 0 ? 11 : currentMonth - 1;
+          var py = currentMonth === 0 ? currentYear - 1 : currentYear;
+          cells.push({ date: isoDate(py, pm, prevDays - i), day: prevDays - i, outside: true });
+        }
+        for (var d = 1; d <= daysInMonth; d++) {
+          cells.push({ date: isoDate(currentYear, currentMonth, d), day: d, outside: false });
+        }
+        while (cells.length % 7 !== 0) {
+          var nd = cells.length - (firstDay + daysInMonth) + 1;
+          var nm = currentMonth === 11 ? 0 : currentMonth + 1;
+          var ny = currentMonth === 11 ? currentYear + 1 : currentYear;
+          cells.push({ date: isoDate(ny, nm, nd), day: nd, outside: true });
+        }
+
+        document.getElementById("cal-days").innerHTML = cells.map(function (c) {
+          var dayEvents = byDate[c.date] || [];
+          return (
+            '<div class="cal-day' + (c.outside ? " is-outside" : "") + (c.date === todayIso ? " is-today" : "") + (canManage ? " cal-day-clickable" : "") + '" data-day="' + c.date + '">' +
+              '<div class="cal-day-head"><span class="cal-day-num">' + c.day + "</span>" +
+              (canManage ? '<span class="table-secondary-text" style="font-size:14px;">+</span>' : "") + "</div>" +
+              dayEvents.map(function (ev) {
+                return (
+                  '<button type="button" class="cal-event-chip plat-' + App.utils.escapeHtml(ev.platform) + '" data-ev="' + App.utils.escapeHtml(ev.id) + '">' +
+                    '<span class="cal-event-title">' + App.utils.escapeHtml(ev.title) + "</span>" +
+                    '<span class="cal-event-meta">' + App.utils.escapeHtml(ev.platform) + " | " + App.utils.escapeHtml(ev.publishTime || "10:00") + "</span>" +
+                  "</button>"
+                );
+              }).join("") +
+            "</div>"
+          );
+        }).join("");
+
+        document.querySelectorAll("[data-ev]").forEach(function (btn) {
+          btn.addEventListener("click", function (e) {
+            e.stopPropagation();
+            var id = btn.getAttribute("data-ev");
+            var found = allItems.find(function (x) { return x.id === id; });
+            if (found) openItemModal(found);
+          });
+        });
+        if (canManage) {
+          document.querySelectorAll("[data-day]").forEach(function (cell) {
+            cell.addEventListener("click", function () {
+              openItemModal(null, cell.getAttribute("data-day"));
+            });
+          });
+        }
+
+        document.getElementById("cal-list-body").innerHTML = items.length ? items.map(function (ev) {
+          return (
+            "<tr>" +
+              '<td class="tabular-nums">' + App.utils.formatDate(ev.publishDate) + ' <span class="table-secondary-text">' + App.utils.escapeHtml(ev.publishTime || "") + "</span></td>" +
+              '<td class="table-primary-text">' + App.utils.escapeHtml(ev.title) + (ev.clientName ? '<div class="table-secondary-text">' + App.utils.escapeHtml(ev.clientName) + "</div>" : "") + "</td>" +
+              "<td>" + App.utils.escapeHtml(ev.platform) + "</td>" +
+              "<td>" + App.utils.escapeHtml(ev.contentType) + "</td>" +
+              "<td>" + App.utils.escapeHtml(ev.assigneeName || "Unassigned") + "</td>" +
+              '<td><span class="badge ' + statusBadge(ev.status) + '">' + App.utils.escapeHtml(ev.status) + "</span></td>" +
+              '<td class="text-right" style="white-space:nowrap;">' +
+                '<a href="' + googleCalendarUrl(ev) + '" target="_blank" rel="noopener" class="btn btn-ghost btn-sm">Google Cal</a> ' +
+                '<button type="button" class="btn btn-secondary btn-sm" data-ev-list="' + App.utils.escapeHtml(ev.id) + '">' + (canManage ? "Edit" : "View") + "</button>" +
+              "</td>" +
+            "</tr>"
+          );
+        }).join("") : '<tr><td colspan="7" class="empty-state">No scheduled content items yet.</td></tr>';
+
+        document.querySelectorAll("[data-ev-list]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            var found = allItems.find(function (x) { return x.id === btn.getAttribute("data-ev-list"); });
+            if (found) openItemModal(found);
+          });
+        });
+      }
+
+      function exportIcs() {
+        var items = filteredItems();
+        var lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Glonetech Solutions//Contents Calendar//EN"];
+        items.forEach(function (it) {
+          var d = String(it.publishDate || "").replace(/-/g, "");
+          var tp = String(it.publishTime || "10:00").split(":");
+          var hh = pad(parseInt(tp[0] || "10", 10));
+          var mm = pad(parseInt(tp[1] || "0", 10));
+          lines.push("BEGIN:VEVENT");
+          lines.push("UID:" + it.id + "@glonetechsolutions.com");
+          lines.push("DTSTART:" + d + "T" + hh + mm + "00");
+          lines.push("SUMMARY:[" + it.platform + "] " + it.title);
+          lines.push("DESCRIPTION:" + (it.caption || it.contentType).replace(/\n/g, "\\n"));
+          lines.push("END:VEVENT");
+        });
+        lines.push("END:VCALENDAR");
+        var blob = new Blob([lines.join("\r\n")], { type: "text/calendar;charset=utf-8" });
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement("a");
+        a.href = url;
+        a.download = "glonetech-contents-calendar.ics";
+        a.click();
+        URL.revokeObjectURL(url);
+        App.ui.toast("Exported .ics file for Google Calendar import.", "success");
+      }
+
+      function loadAndRender() {
+        document.getElementById("cal-notice").innerHTML = "";
+        App.api.getCalendarData().then(function (data) {
+          allItems = data.items || [];
+          staffList = data.staff || [];
+          clientList = data.clients || [];
+          canManage = Boolean(data.canManage);
+          renderCalendar();
+        }).catch(function (err) {
+          document.getElementById("cal-notice").innerHTML =
+            '<div class="alert alert-warning"><div>' + App.utils.escapeHtml(err.message || "Could not load contents calendar.") + "</div></div>";
+        });
+      }
+
+      document.getElementById("cal-prev").addEventListener("click", function () {
+        if (currentMonth === 0) { currentMonth = 11; currentYear--; } else { currentMonth--; }
+        renderCalendar();
+      });
+      document.getElementById("cal-next").addEventListener("click", function () {
+        if (currentMonth === 11) { currentMonth = 0; currentYear++; } else { currentMonth++; }
+        renderCalendar();
+      });
+      document.getElementById("cal-today").addEventListener("click", function () {
+        currentYear = now.getFullYear();
+        currentMonth = now.getMonth();
+        renderCalendar();
+      });
+      document.getElementById("cal-add-btn").addEventListener("click", function () { openItemModal(null); });
+      document.getElementById("cal-ics-btn").addEventListener("click", exportIcs);
+      document.getElementById("view-month-btn").addEventListener("click", function () {
+        viewMode = "month";
+        this.classList.add("active");
+        document.getElementById("view-list-btn").classList.remove("active");
+        document.getElementById("cal-month-view").style.display = "";
+        document.getElementById("cal-list-view").style.display = "none";
+      });
+      document.getElementById("view-list-btn").addEventListener("click", function () {
+        viewMode = "list";
+        this.classList.add("active");
+        document.getElementById("view-month-btn").classList.remove("active");
+        document.getElementById("cal-month-view").style.display = "none";
+        document.getElementById("cal-list-view").style.display = "";
+      });
+
+      var fBtn = document.getElementById("cal-filter-btn");
+      var fPanel = document.getElementById("cal-filter-panel");
+      fBtn.addEventListener("click", function (e) { e.stopPropagation(); fPanel.classList.toggle("open"); });
+      document.addEventListener("click", function (e) { if (!fPanel.contains(e.target) && e.target !== fBtn) fPanel.classList.remove("open"); });
+      document.getElementById("cal-filter-platform").addEventListener("change", renderCalendar);
+      document.getElementById("cal-filter-status").addEventListener("change", renderCalendar);
+      document.getElementById("cal-filter-clear").addEventListener("click", function () {
+        document.getElementById("cal-filter-platform").value = "";
+        document.getElementById("cal-filter-status").value = "";
+        renderCalendar();
+      });
+
+      App.ui.renderShell({ activePage: "calendar", title: "Contents Calendar", onRoleChange: loadAndRender });
+      loadAndRender();
+    })();
+  </script>
+</body>
+</html>

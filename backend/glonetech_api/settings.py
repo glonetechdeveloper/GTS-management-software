@@ -46,6 +46,7 @@ INSTALLED_APPS = [
     "dam",
     "storyboards",
     "portal",
+    "content_calendar",
 ]
 
 MIDDLEWARE = [

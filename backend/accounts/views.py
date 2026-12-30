@@ -9,7 +9,7 @@ from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenRefreshView
 
-from .models import AuthAuditLog, Notification, RolePermission, User
+from .models import AuthAuditLog, Notification, RolePermission, User, UserRole
 from .permissions import CanCreateUsers, CanViewAuditLogs, IsSuperAdmin
 from .serializers import (
     AuthAuditLogSerializer,
@@ -171,6 +171,55 @@ class UserResetView(APIView):
             },
             status=status.HTTP_200_OK,
         )
+
+
+class UserRoleUpdateView(APIView):
+    """Promote or demote a user between the 5 role tiers (Super Admin only)."""
+
+    permission_classes = [IsSuperAdmin]
+    TIER_ORDER = [
+        UserRole.CLIENT,
+        UserRole.NEW_INTAKE,
+        UserRole.TEAM_MEMBER,
+        UserRole.MANAGER,
+        UserRole.SUPER_ADMIN,
+    ]
+
+    def patch(self, request, user_id):
+        user = User.objects.filter(id=user_id).first()
+        if not user:
+            return Response({"ok": False, "error": "Account not found."}, status=status.HTTP_404_NOT_FOUND)
+        if user.id == request.user.id:
+            return Response(
+                {"ok": False, "error": "You cannot promote or demote your own active Super Admin account."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        new_role = str(request.data.get("role") or "").strip()
+        mode = str(request.data.get("mode") or "").strip().lower()
+        if new_role not in self.TIER_ORDER:
+            return Response({"ok": False, "error": "Invalid target role."}, status=status.HTTP_400_BAD_REQUEST)
+
+        current_idx = self.TIER_ORDER.index(user.role) if user.role in self.TIER_ORDER else 0
+        target_idx = self.TIER_ORDER.index(new_role)
+        if target_idx == current_idx:
+            return Response({"ok": False, "error": "User is already in that tier."}, status=status.HTTP_400_BAD_REQUEST)
+        if mode == "promote" and target_idx <= current_idx:
+            return Response({"ok": False, "error": "Promotion target must be above the current tier."}, status=status.HTTP_400_BAD_REQUEST)
+        if mode == "demote" and target_idx >= current_idx:
+            return Response({"ok": False, "error": "Demotion target must be below the current tier."}, status=status.HTTP_400_BAD_REQUEST)
+
+        old_role = user.role
+        user.role = new_role
+        user.is_staff = new_role == UserRole.SUPER_ADMIN
+        user.is_superuser = new_role == UserRole.SUPER_ADMIN
+        user.save(update_fields=["role", "is_staff", "is_superuser", "updated_at"])
+
+        action_label = "Account Promoted" if target_idx > current_idx else "Account Demoted"
+        detail = f"{user.email} changed from {old_role} to {new_role}."
+        log_audit(request.user, action_label, detail, module="Admin")
+        notify_users([user], action_label, f"Your role was updated from {old_role} to {new_role}.", module="Admin", link="dashboard.html")
+        return Response({"ok": True, "user": UserSerializer(user).data}, status=status.HTTP_200_OK)
 
 
 class RolePermissionsView(APIView):

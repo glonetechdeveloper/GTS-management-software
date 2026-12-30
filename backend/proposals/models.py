@@ -5,6 +5,7 @@ from django.db import models
 class DocumentType(models.TextChoices):
     PROPOSAL = "Proposal", "Proposal"
     CONTRACT = "Contract", "Contract"
+    LETTERHEAD = "Letterhead", "Letterhead"
 
 
 class DocumentStatus(models.TextChoices):
@@ -54,7 +55,12 @@ class ProposalDocument(models.Model):
         ordering = ["-updated_at", "-id"]
 
     def _next_unique_code(self):
-        prefix = "CNT" if self.doc_type == DocumentType.CONTRACT else "PRP"
+        if self.doc_type == DocumentType.CONTRACT:
+            prefix = "CNT"
+        elif self.doc_type == DocumentType.LETTERHEAD:
+            prefix = "LTR"
+        else:
+            prefix = "PRP"
         num = max(301, 300 + (self.id or 0))
         while ProposalDocument.objects.filter(code=f"{prefix}-{num}").exists():
             num += 1
