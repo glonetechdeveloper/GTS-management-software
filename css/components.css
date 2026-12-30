@@ -43,6 +43,16 @@
   pointer-events: none;
 }
 
+.btn.is-loading,
+.btn.is-loading:disabled {
+  background-color: var(--color-brand);
+  border-color: var(--color-brand);
+  color: #FFFFFF;
+  opacity: 1;
+  cursor: wait;
+  pointer-events: none;
+}
+
 .btn-sm {
   height: 32px;
   padding: 0 11px;

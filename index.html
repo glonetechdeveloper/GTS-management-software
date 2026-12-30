@@ -59,8 +59,16 @@
       var form = document.getElementById("login-form");
       var emailInput = document.getElementById("email");
       var passwordInput = document.getElementById("password");
+      var submitBtn = document.getElementById("login-submit-btn");
       var errorBox = document.getElementById("login-error");
       var toggleBtn = document.getElementById("toggle-password-btn");
+
+      function setSubmitting(isSubmitting) {
+        submitBtn.disabled = isSubmitting;
+        submitBtn.classList.toggle("is-loading", isSubmitting);
+        submitBtn.setAttribute("aria-busy", isSubmitting ? "true" : "false");
+        submitBtn.textContent = isSubmitting ? "Signing in..." : "Sign In";
+      }
 
       toggleBtn.innerHTML = App.ui.icon("eye");
       toggleBtn.addEventListener("click", function () {
@@ -93,9 +101,12 @@
           return;
         }
 
+        setSubmitting(true);
+
         // Note: Frontend simulation only. Authentication will be enforced server-side by Django.
         App.api.login(email, password).then(function (result) {
           if (!result.ok) {
+            setSubmitting(false);
             showError(result.error);
             return;
           }
@@ -108,6 +119,9 @@
             return;
           }
           window.location.replace("dashboard.html");
+        }).catch(function () {
+          setSubmitting(false);
+          showError("Could not reach authentication server. Please try again.");
         });
       });
     })();
