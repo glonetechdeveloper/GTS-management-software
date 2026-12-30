@@ -43,17 +43,6 @@
         <button type="submit" id="login-submit-btn" class="btn btn-primary btn-block">Sign In</button>
       </form>
 
-      <!-- DEV PREVIEW ONLY: Remove this quick-fill helper before production Django deployment -->
-      <div class="dev-preview-box">
-        <p class="dev-preview-title">Dev Preview Only: Demo Credentials</p>
-        <div class="dev-preview-grid">
-          <button type="button" class="btn btn-secondary btn-sm" data-fill="admin@glonetech.agency|Password123!">Super Admin</button>
-          <button type="button" class="btn btn-secondary btn-sm" data-fill="manager@glonetech.agency|Password123!">Manager</button>
-          <button type="button" class="btn btn-secondary btn-sm" data-fill="intake@glonetech.agency|TempPass2026!">New Intake</button>
-          <button type="button" class="btn btn-secondary btn-sm" data-fill="client@northstarcoffee.co|Password123!">Client Portal</button>
-        </div>
-      </div>
-
       <p class="auth-footer-note">
         Access is provisioned by a Glonetech Solutions administrator. Contact your team lead if you need account access or a password reset.
       </p>
@@ -79,15 +68,6 @@
         passwordInput.type = isHidden ? "text" : "password";
         toggleBtn.innerHTML = App.ui.icon(isHidden ? "eye-off" : "eye");
         toggleBtn.setAttribute("aria-label", isHidden ? "Hide password" : "Show password");
-      });
-
-      document.querySelectorAll("[data-fill]").forEach(function (btn) {
-        btn.addEventListener("click", function () {
-          var parts = btn.getAttribute("data-fill").split("|");
-          emailInput.value = parts[0];
-          passwordInput.value = parts[1];
-          errorBox.style.display = "none";
-        });
       });
 
       function showError(msg) {
@@ -120,14 +100,14 @@
             return;
           }
           if (result.user.forceReset) {
-            window.location.href = "reset-password.html";
+            window.location.replace("reset-password.html");
             return;
           }
           if (result.user.role === "Client") {
-            window.location.href = "portal.html";
+            window.location.replace("portal.html");
             return;
           }
-          window.location.href = "dashboard.html";
+          window.location.replace("dashboard.html");
         });
       });
     })();

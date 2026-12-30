@@ -322,7 +322,39 @@
       );
     },
 
+    isAuthenticated: function () {
+      var token = localStorage.getItem(App.config.accessTokenKey || "glonetech_access_token");
+      var session = localStorage.getItem(App.config.sessionKey || "glonetech_session_user");
+      return Boolean(token && session);
+    },
+
+    requireAuth: function () {
+      var page = (window.location.pathname.split("/").pop() || "").toLowerCase();
+      var isPublic = (page === "index.html" || page === "");
+      if (isPublic) return true;
+      if (!App.ui.isAuthenticated()) {
+        document.documentElement.style.visibility = "hidden";
+        window.location.replace("index.html");
+        return false;
+      }
+      return true;
+    },
+
+    forceSignOut: function (e) {
+      if (e && e.preventDefault) e.preventDefault();
+      if (App.api && typeof App.api.logout === "function") {
+        App.api.logout();
+      } else {
+        localStorage.removeItem(App.config.accessTokenKey || "glonetech_access_token");
+        localStorage.removeItem(App.config.refreshTokenKey || "glonetech_refresh_token");
+        localStorage.removeItem(App.config.sessionKey || "glonetech_session_user");
+        localStorage.removeItem(App.config.activeRoleKey || "glonetech_active_role");
+      }
+      window.location.replace("index.html");
+    },
+
     renderShell: function (options) {
+      if (!App.ui.requireAuth()) return;
       var activePage = options.activePage || "dashboard";
       var breadcrumbTitle = options.title || "Dashboard";
       var activeRole = App.api.getActiveRoleName();
@@ -574,10 +606,13 @@
 
       var signOutLink = document.getElementById("sign-out-link");
       if (signOutLink) {
-        signOutLink.addEventListener("click", function () {
-          App.api.logout();
-        });
+        signOutLink.addEventListener("click", App.ui.forceSignOut);
       }
     }
   };
+
+  // Block browser Back / Forward cache (bfcache) from restoring protected pages after logout
+  window.addEventListener("pageshow", function () {
+    App.ui.requireAuth();
+  });
 })();

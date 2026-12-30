@@ -23,7 +23,7 @@
           <select id="portal-currency-select" class="role-switcher-select" aria-label="Currency"></select>
         </div>
         <button type="button" id="portal-theme-btn" class="icon-btn icon-btn-bordered" aria-label="Switch color theme"></button>
-        <a href="index.html" class="btn btn-ghost btn-sm">Sign Out</a>
+        <a href="index.html" id="portal-sign-out" class="btn btn-ghost btn-sm">Sign Out</a>
       </div>
     </header>
 
@@ -61,6 +61,9 @@
   <script src="js/layout.js"></script>
   <script>
     (function () {
+      if (!App.ui.requireAuth()) return;
+      var so = document.getElementById("portal-sign-out");
+      if (so) so.addEventListener("click", App.ui.forceSignOut);
       App.ui.mountThemeToggle("portal-theme-btn");
       App.ui.mountCurrencySelect("portal-currency-select", function () { render(); });
       var CLIENT_ID = "CLI-01";

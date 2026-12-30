@@ -182,14 +182,12 @@
         var raw = localStorage.getItem(App.config.sessionKey);
         if (raw) return JSON.parse(raw);
       } catch (e) {}
-      var db = loadDb();
-      var def = db.users[0];
       return {
-        id: def.id,
-        name: def.name,
-        email: def.email,
-        role: def.role,
-        initials: def.initials,
+        id: "",
+        name: "User",
+        email: "",
+        role: "",
+        initials: "GT",
         clientId: ""
       };
     },
@@ -198,18 +196,21 @@
       if (App.config.useBackendAuth) {
         var access = localStorage.getItem(App.config.accessTokenKey) || "";
         var refresh = localStorage.getItem(App.config.refreshTokenKey) || "";
-        fetch(App.config.apiBaseUrl + "/auth/logout/", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "Authorization": "Bearer " + access
-          },
-          body: JSON.stringify({ refresh: refresh })
-        }).catch(function () {});
+        if (access) {
+          fetch(App.config.apiBaseUrl + "/auth/logout/", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "Authorization": "Bearer " + access
+            },
+            body: JSON.stringify({ refresh: refresh })
+          }).catch(function () {});
+        }
       }
       localStorage.removeItem(App.config.accessTokenKey);
       localStorage.removeItem(App.config.refreshTokenKey);
       localStorage.removeItem(App.config.sessionKey);
+      localStorage.removeItem(App.config.activeRoleKey);
       return resolve({ ok: true });
     },
 
